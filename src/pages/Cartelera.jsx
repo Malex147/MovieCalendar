@@ -22,8 +22,12 @@ import { useColeccionEnVivo } from '../hooks/useColeccionEnVivo';
 import { useAccionesCartelera } from '../hooks/useAccionesCartelera';
 import { useAccionesPorVer } from '../hooks/useAccionesPorVer';
 import { useUltimoValor } from '../hooks/useUltimoValor';
+import { useAhora } from '../hooks/useAhora';
+import { useSesionesVencidas } from '../hooks/useSesionesVencidas';
+import { estaVista, buscarDuplicado } from '../lib/titulos';
 import { suscribirACartelera } from '../services/sesiones';
 import { suscribirAPorVer } from '../services/porVer';
+import { suscribirACarpetas, ordenarCarpetas } from '../services/carpetas';
 import { cerrarSesionUsuario, cambiarNombreUsuario } from '../services/auth';
 import { sincronizarNotificaciones, olvidarEsteDispositivo } from '../services/notificaciones';
 
@@ -51,11 +55,32 @@ const SUBTITULOS = { porVer: 'Lista compartida', vistas: 'Historial del grupo' }
 export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const cartelera = useColeccionEnVivo(suscribirACartelera);
   const porVer = useColeccionEnVivo(suscribirAPorVer);
-  // Las sesiones marcadas como vistas salen de la cartelera y la parrilla y pasan al historial
-  const sesiones = cartelera.datos.filter((s) => !s.vista);
-  const vistas = cartelera.datos.filter((s) => s.vista);
-  const accionesSesion = useAccionesCartelera(usuario, cartelera.datos);
-  const accionesPorVer = useAccionesPorVer(usuario);
+  // Las sesiones vistas (marcadas a mano o a las que ya les llegó su hora) salen de la
+  // cartelera y la parrilla y pasan al historial. Las vencidas además se guardan como vistas.
+  const ahora = useAhora();
+  const sesiones = cartelera.datos.filter((s) => !estaVista(s, ahora));
+  const vistas = cartelera.datos.filter((s) => estaVista(s, ahora));
+  useSesionesVencidas(cartelera.datos, ahora, !cartelera.cargando);
+
+  const carpetas = useColeccionEnVivo(suscribirACarpetas);
+  const accionesSesion = useAccionesCartelera(usuario, cartelera.datos, {
+    activas: sesiones,
+    pendientes: porVer.datos
+  });
+  const accionesPorVer = useAccionesPorVer(usuario, {
+    pendientes: porVer.datos,
+    carpetas: carpetas.datos,
+    sesionesActivas: sesiones
+  });
+
+  /** Para el buscador: dónde está ya un título, ignorando lo que se está editando/programando. */
+  const ubicacionDe = (excluir) => (titulo) =>
+    buscarDuplicado(titulo, { sesiones, pendientes: porVer.datos }, excluir);
+  // "Por ver" necesita los títulos y sus carpetas
+  const fuentePorVer = {
+    cargando: porVer.cargando || carpetas.cargando,
+    error: porVer.error || carpetas.error
+  };
 
   const [vistaId, setVistaId] = useState(VISTAS[0].id);
   const vista = buscarVista(vistaId);
@@ -64,7 +89,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const [formulario, setFormulario] = useState(null);
   const formularioVisible = useUltimoValor(formulario); // conserva el contenido al cerrar
   const [sesionAEliminar, setSesionAEliminar] = useState(null);
-  const [anadiendoPorVer, setAnadiendoPorVer] = useState(false);
+  const [anadirPorVer, setAnadirPorVer] = useState(null); // null | { carpetaId }
   const [pendienteAQuitar, setPendienteAQuitar] = useState(null);
   const [vistaABorrar, setVistaABorrar] = useState(null);
   const [ajustesAbierto, setAjustesAbierto] = useState(false);
@@ -89,8 +114,8 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
 
   // Al programar un título de "Por ver", sale de la lista una vez creada la sesión
   const crearSesion = async (datos) => {
-    await accionesSesion.crear(datos);
     const pendiente = formulario?.pendiente;
+    await accionesSesion.crear(datos, { desdePendienteId: pendiente?.id });
     if (pendiente) {
       await accionesPorVer.quitar(pendiente.id).catch((err) => {
         console.warn('Sesión creada, pero no se pudo quitar de Por ver:', err);
@@ -149,18 +174,17 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
       pintar: () => <WeeklyCalendar sesiones={sesiones} {...propsSesion} />
     },
     porVer: {
-      fuente: porVer,
+      fuente: fuentePorVer,
       cargando: 'Buscando la lista...',
       pintar: () => (
         <ListaPorVer
           pendientes={porVer.datos}
+          carpetas={carpetas.datos}
+          acciones={accionesPorVer}
           usuarioActual={usuario.nombre}
-          onAnadir={() => setAnadiendoPorVer(true)}
-          onAlternarInteres={accionesPorVer.alternarInteres}
+          onAnadir={(carpetaId) => setAnadirPorVer({ carpetaId })}
           onProgramar={abrirParaProgramar}
           onQuitar={setPendienteAQuitar}
-          onMarcarVisto={accionesPorVer.marcarVisto}
-          onReordenar={accionesPorVer.reordenar}
         />
       )
     },
@@ -220,6 +244,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         onCerrar={() => setFormulario(null)}
         onCrear={crearSesion}
         onActualizar={accionesSesion.actualizar}
+        ubicacionDe={ubicacionDe({ sesionId: sesionEditada?.id, pendienteId: pendienteAProgramar?.id })}
       />
 
       <ConfirmDeleteModal
@@ -229,9 +254,11 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
       />
 
       <AnadirPorVerModal
-        abierto={anadiendoPorVer}
-        onCerrar={() => setAnadiendoPorVer(false)}
+        destino={anadirPorVer}
+        carpetas={ordenarCarpetas(carpetas.datos)}
+        onCerrar={() => setAnadirPorVer(null)}
         onAnadir={accionesPorVer.agregar}
+        ubicacionDe={ubicacionDe({})}
       />
 
       <ModalConfirmacion

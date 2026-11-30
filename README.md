@@ -34,6 +34,7 @@ src/
 │   ├── auth.js            Registro, acceso y cambio de nombre
 │   ├── sesiones.js        CRUD de la cartelera y asistencia
 │   ├── porVer.js          Lista "Por ver" (títulos sin fecha) e interés
+│   ├── carpetas.js        Carpetas de "Por ver" (sagas, géneros...)
 │   ├── notificaciones.js  Suscripción push y aviso al servidor
 │   └── tmdb.js            Búsqueda de títulos
 ├── lib/                 Funciones puras compartidas con la Netlify Function
@@ -43,7 +44,8 @@ src/
     ├── layout/          Navbar, menú móvil, footer
     ├── auth/            Pantalla de acceso
     ├── sesiones/        Ticket, parrilla semanal, botones de asistencia y acciones
-    ├── porVer/          Lista "Por ver": tarjetas reordenables y popup para añadir
+    ├── porVer/          Lista "Por ver": carpetas y tarjetas que se arrastran (Reorder.Board,
+    │                    estado en hooks/useTableroPorVer.js) y popups de añadir/mover
     ├── vistas/          Historial "Ya vistas", agrupado por meses
     ├── formulario/      Popup de sesión: buscador, calendario, selector de hora
     └── ajustes/         Perfil y notificaciones
@@ -66,9 +68,16 @@ public/sw.js                      Service worker (instalación PWA + push)
 - `usuarios/{slug}` — reserva del nombre único: `uid`, `nombre`, `slug`.
 - `sesiones/{id}` — `tmdbId`, `titulo`, `tipo`, `anio`, `poster`, `fechaHora`, `autor`, `nota`,
   `asistentes[]`, `creadoPor`, `editadoPor`, `creadoEn`. Con `vista: true` (+ `vistaEn`,
-  `marcadaVistaPor`) sale de la cartelera y la parrilla y aparece en "Ya vistas".
+  `marcadaVistaPor` o `vistaAutomatica`) sale de la cartelera y la parrilla y aparece en "Ya vistas".
+  Al llegar su hora pasa sola a vistas (`lib/titulos.js` → `estaVista`); `vista: false` significa
+  que alguien la desmarcó y ya no se marca sola (hasta que se cambie su fecha).
+- Un mismo título (`claveTitulo`: tipo + tmdbId) no puede estar a la vez en una sesión pendiente
+  y en "Por ver", ni dos veces en el mismo sitio. Lo ya visto no cuenta.
 - `porVer/{pelicula|serie}-{tmdbId}` — títulos pendientes sin fecha: `tmdbId`, `titulo`, `tipo`,
-  `anio`, `poster`, `nota`, `propuestoPor`, `interesados[]`, `orden`, `creadoEn`. El id evita
-  duplicados; `orden` es la posición elegida arrastrando (compartida). Al programarlo como sesión,
-  o marcarlo como visto, se borra de la lista.
+  `anio`, `poster`, `nota`, `propuestoPor`, `interesados[]`, `carpetaId`, `orden`, `creadoEn`. El id
+  evita duplicados; `orden` es la posición elegida arrastrando dentro de su carpeta (compartida).
+  Al programarlo como sesión, o marcarlo como visto, se borra de la lista.
+- `carpetasPorVer/{id}` — carpetas de "Por ver": `nombre`, `creadoPor`, `creadoEn`. Al borrar una,
+  sus títulos pasan a "sin carpeta" (`carpetaId: null`). Qué carpetas están plegadas se guarda en
+  `localStorage` de cada dispositivo.
 - `suscripcionesPush/{hash}` — un documento por dispositivo con avisos activados: `uid`, `suscripcion`.

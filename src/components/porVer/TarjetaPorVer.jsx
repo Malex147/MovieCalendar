@@ -1,5 +1,5 @@
 import { Reorder, useDragControls } from 'framer-motion';
-import { CalendarPlus, DotsSixVertical, Eye, Sparkle, Trash, UserCircle } from '@phosphor-icons/react';
+import { CalendarPlus, DotsSixVertical, Eye, FolderSimple, Sparkle, Trash, UserCircle } from '@phosphor-icons/react';
 import BotonAsistencia from '../sesiones/BotonAsistencia';
 import { estaApuntado, mismoNombre } from '../../lib/nombres';
 
@@ -17,22 +17,42 @@ export default function TarjetaPorVer({
   onProgramar,
   onQuitar,
   onMarcarVisto,
+  onMover,
   onEmpezarArrastre,
-  onSoltar
+  onSoltar,
+  compacta = false
 }) {
   const controles = useDragControls();
   const interesados = pendiente.interesados || [];
 
+  const propsArrastre = {
+    value: pendiente.id,
+    dragListener: false,
+    dragControls: controles,
+    onDragStart: onEmpezarArrastre,
+    onDragEnd: onSoltar,
+    whileDrag: { scale: 1.03, boxShadow: '0 25px 50px -12px rgba(244, 63, 94, 0.35)' },
+    'aria-roledescription': 'título reordenable',
+    'aria-label': `Número ${posicion}: ${pendiente.titulo}. Pulsa Espacio para moverlo.`
+  };
+
+  // Versión mini, mientras se arrastra sobre una carpeta plegada: ocupa lo mismo que la
+  // zona para soltar, así la página no salta al pasar por encima
+  if (compacta) {
+    return (
+      <Reorder.Item
+        {...propsArrastre}
+        className="flex items-center gap-3 p-2 rounded-2xl bg-zinc-900 border border-amber-400/60 shadow-xl"
+      >
+        <img src={pendiente.poster} alt="" draggable={false} className="w-9 h-12 object-cover rounded-lg pointer-events-none" />
+        <span className="min-w-0 text-sm font-semibold text-white truncate">{pendiente.titulo}</span>
+      </Reorder.Item>
+    );
+  }
+
   return (
     <Reorder.Item
-      value={pendiente.id}
-      dragListener={false}
-      dragControls={controles}
-      onDragStart={onEmpezarArrastre}
-      onDragEnd={onSoltar}
-      whileDrag={{ scale: 1.03, boxShadow: '0 25px 50px -12px rgba(244, 63, 94, 0.35)' }}
-      aria-roledescription="título reordenable"
-      aria-label={`Número ${posicion}: ${pendiente.titulo}. Pulsa Espacio para moverlo.`}
+      {...propsArrastre}
       className="group relative flex sm:flex-col gap-3.5 sm:gap-0 p-3 sm:p-0 rounded-3xl overflow-hidden bg-zinc-900 border border-white/10 hover:border-white/25 focus-visible:outline-2 focus-visible:outline-rose-400 transition-colors shadow-xl"
     >
       {/* Póster: pequeño a la izquierda en móvil, arriba en PC */}
@@ -50,6 +70,15 @@ export default function TarjetaPorVer({
         </span>
 
         <div className="hidden sm:flex absolute top-2 right-2 gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+          <button
+            type="button"
+            onClick={() => onMover(pendiente)}
+            title="Mover a carpeta"
+            aria-label={`Mover ${pendiente.titulo} a otra carpeta`}
+            className={`${BOTON_ICONO} hover:text-amber-300`}
+          >
+            <FolderSimple weight="bold" className="w-3.5 h-3.5" />
+          </button>
           <button
             type="button"
             onClick={() => onMarcarVisto(pendiente)}
@@ -137,6 +166,14 @@ export default function TarjetaPorVer({
 
           {/* Móvil: acciones secundarias siempre visibles */}
           <div className="sm:hidden ml-auto flex gap-1">
+            <button
+              type="button"
+              onClick={() => onMover(pendiente)}
+              aria-label={`Mover ${pendiente.titulo} a otra carpeta`}
+              className="p-2 rounded-full bg-white/5 text-zinc-400 hover:text-amber-300 transition cursor-pointer"
+            >
+              <FolderSimple weight="bold" className="w-3.5 h-3.5" />
+            </button>
             <button
               type="button"
               onClick={() => onMarcarVisto(pendiente)}

@@ -1,28 +1,42 @@
 import { useState } from 'react';
-import { Sparkle } from '@phosphor-icons/react';
+import { FolderSimple, Sparkle } from '@phosphor-icons/react';
 import Modal, { BotonCerrar } from '../ui/Modal';
 import MensajeError from '../ui/MensajeError';
 import { BOTON_PRINCIPAL } from '../ui/estilos';
 import BuscadorTitulos from '../formulario/BuscadorTitulos';
+import SelectorCarpeta from './SelectorCarpeta';
+import { useUltimoValor } from '../../hooks/useUltimoValor';
 
-/** Popup para añadir un título a la lista "Por ver". */
-export default function AnadirPorVerModal({ abierto, onCerrar, onAnadir }) {
+/**
+ * Popup para añadir un título a la lista "Por ver".
+ * `destino`: null (cerrado) o { carpetaId } con la carpeta propuesta (null = sin carpeta).
+ */
+export default function AnadirPorVerModal({ destino, carpetas, onCerrar, onAnadir, ubicacionDe }) {
+  const visible = useUltimoValor(destino);
+
   return (
     <Modal
-      abierto={abierto}
+      abierto={Boolean(destino)}
       onCerrar={onCerrar}
       cerrarAlPulsarFuera={false}
       className="max-w-lg overflow-hidden max-h-[92vh] flex flex-col"
     >
-      <Formulario onCerrar={onCerrar} onAnadir={onAnadir} />
+      <Formulario
+        carpetaInicial={visible?.carpetaId ?? null}
+        carpetas={carpetas}
+        ubicacionDe={ubicacionDe}
+        onCerrar={onCerrar}
+        onAnadir={onAnadir}
+      />
     </Modal>
   );
 }
 
 // Se monta al abrir el popup, así que siempre empieza vacío
-function Formulario({ onCerrar, onAnadir }) {
+function Formulario({ carpetaInicial, carpetas, ubicacionDe, onCerrar, onAnadir }) {
   const [titulo, setTitulo] = useState(null);
   const [nota, setNota] = useState('');
+  const [carpetaId, setCarpetaId] = useState(carpetaInicial);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,7 +46,7 @@ function Formulario({ onCerrar, onAnadir }) {
     setGuardando(true);
     setError('');
     try {
-      await onAnadir(titulo, nota);
+      await onAnadir(titulo, nota, carpetaId);
       onCerrar();
     } catch (err) {
       setError(err.message || 'No se pudo añadir. Inténtalo de nuevo.');
@@ -58,6 +72,7 @@ function Formulario({ onCerrar, onAnadir }) {
             setError('');
           }}
           autoFocus
+          ubicacionDe={ubicacionDe}
         />
 
         <label className="block">
@@ -73,6 +88,16 @@ function Formulario({ onCerrar, onAnadir }) {
             className="w-full bg-zinc-950 border border-white/10 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none"
           />
         </label>
+
+        {carpetas.length > 0 && (
+          <div>
+            <span className="flex items-center gap-1.5 font-mono-ticket text-[11px] uppercase tracking-wider text-zinc-400 mb-2">
+              <FolderSimple weight="duotone" className="w-4 h-4 text-amber-400" />
+              Carpeta
+            </span>
+            <SelectorCarpeta carpetas={carpetas} valor={carpetaId} onElegir={setCarpetaId} />
+          </div>
+        )}
 
         <MensajeError>{error}</MensajeError>
 

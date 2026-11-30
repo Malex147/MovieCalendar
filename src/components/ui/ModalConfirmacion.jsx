@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash, Warning } from '@phosphor-icons/react';
+import { FolderSimple, Trash, Warning } from '@phosphor-icons/react';
 import Modal, { BotonCerrar, CabeceraModal } from './Modal';
 import MensajeError from './MensajeError';
 import { BOTON_SECUNDARIO } from './estilos';
@@ -7,7 +7,8 @@ import { useUltimoValor } from '../../hooks/useUltimoValor';
 
 /**
  * Confirmación propia (en lugar de window.confirm) para acciones destructivas.
- * Se abre cuando `elemento` no es null y muestra su póster y título como vista previa.
+ * Se abre cuando `elemento` no es null y muestra su póster (o un icono de carpeta) y su
+ * `titulo` (o `nombre`) como vista previa.
  */
 export default function ModalConfirmacion({ elemento, onCerrar, onConfirmar, textos, detalle }) {
   const visible = useUltimoValor(elemento); // conserva el contenido durante la animación de cierre
@@ -55,9 +56,13 @@ function Contenido({ elemento, detalle, textos, onCerrar, onConfirmar }) {
       />
 
       <div className="flex items-center gap-3 bg-zinc-950/90 border border-white/10 p-2.5 rounded-2xl my-5">
-        <img src={elemento.poster} alt={elemento.titulo} className="w-10 h-14 object-cover rounded-xl shrink-0" />
+        {elemento.poster ? (
+          <img src={elemento.poster} alt="" className="w-10 h-14 object-cover rounded-xl shrink-0" />
+        ) : (
+          <FolderSimple weight="duotone" className="w-8 h-8 text-amber-400 shrink-0 m-1" />
+        )}
         <div className="min-w-0">
-          <p className="text-sm font-bold text-white truncate">{elemento.titulo}</p>
+          <p className="text-sm font-bold text-white truncate">{elemento.titulo ?? elemento.nombre}</p>
           {detalle && <p className="font-mono-ticket text-[11px] text-zinc-400 mt-0.5">{detalle}</p>}
         </div>
       </div>

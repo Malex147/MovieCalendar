@@ -2,16 +2,21 @@ import { useState } from 'react';
 import { MagnifyingGlass, SpinnerGap, CheckCircle } from '@phosphor-icons/react';
 import MensajeError from '../ui/MensajeError';
 import { useBusquedaTitulos } from '../../hooks/useBusquedaTitulos';
+import { etiquetaDuplicado, mensajeDuplicado } from '../../lib/titulos';
 
-/** Buscador de TMDB. Muestra la búsqueda o, si ya hay uno elegido, el título seleccionado. */
-export default function BuscadorTitulos({ seleccionado, onSeleccionar, autoFocus }) {
+/**
+ * Buscador de TMDB. Muestra la búsqueda o, si ya hay uno elegido, el título seleccionado.
+ * `ubicacionDe(titulo)` (opcional) indica si un resultado ya está programado o en "Por ver":
+ * se marca y no se puede elegir.
+ */
+export default function BuscadorTitulos({ seleccionado, onSeleccionar, autoFocus, ubicacionDe }) {
   if (seleccionado) {
     return <TituloSeleccionado titulo={seleccionado} onCambiar={() => onSeleccionar(null)} />;
   }
-  return <Busqueda onSeleccionar={onSeleccionar} autoFocus={autoFocus} />;
+  return <Busqueda onSeleccionar={onSeleccionar} autoFocus={autoFocus} ubicacionDe={ubicacionDe} />;
 }
 
-function Busqueda({ onSeleccionar, autoFocus }) {
+function Busqueda({ onSeleccionar, autoFocus, ubicacionDe }) {
   const [consulta, setConsulta] = useState('');
   const { resultados, buscando, error } = useBusquedaTitulos(consulta);
 
@@ -37,20 +42,36 @@ function Busqueda({ onSeleccionar, autoFocus }) {
 
       {resultados.length > 0 && (
         <div className="grid grid-cols-3 gap-2.5 mt-3">
-          {resultados.map((item) => (
-            <button
-              type="button"
-              key={`${item.tipo}-${item.tmdbId}`}
-              onClick={() => onSeleccionar(item)}
-              className="group text-left bg-zinc-950 hover:bg-zinc-800/80 border border-white/10 hover:border-rose-500/50 rounded-2xl p-2 transition cursor-pointer flex flex-col"
-            >
-              <img src={item.poster} alt={item.titulo} className="w-full aspect-[2/3] object-cover rounded-xl mb-2" />
-              <p className="text-xs font-bold text-white line-clamp-1 group-hover:text-rose-400">{item.titulo}</p>
-              <span className="font-mono-ticket text-[10px] text-zinc-500">
-                {item.tipo} · {item.anio}
-              </span>
-            </button>
-          ))}
+          {resultados.map((item) => {
+            const duplicado = ubicacionDe?.(item);
+            return (
+              <button
+                type="button"
+                key={`${item.tipo}-${item.tmdbId}`}
+                onClick={() => onSeleccionar(item)}
+                disabled={Boolean(duplicado)}
+                title={duplicado ? mensajeDuplicado(item, duplicado) : undefined}
+                className="group relative text-left bg-zinc-950 enabled:hover:bg-zinc-800/80 border border-white/10 enabled:hover:border-rose-500/50 rounded-2xl p-2 transition cursor-pointer disabled:cursor-not-allowed flex flex-col"
+              >
+                <img
+                  src={item.poster}
+                  alt={item.titulo}
+                  className={`w-full aspect-[2/3] object-cover rounded-xl mb-2 ${duplicado ? 'opacity-35 grayscale' : ''}`}
+                />
+                {duplicado && (
+                  <span className="absolute top-3 left-3 right-3 font-mono-ticket text-[9px] font-bold uppercase text-center leading-tight bg-amber-400 text-zinc-950 px-1.5 py-1 rounded-lg">
+                    {etiquetaDuplicado(duplicado)}
+                  </span>
+                )}
+                <p className={`text-xs font-bold line-clamp-1 ${duplicado ? 'text-zinc-500' : 'text-white group-hover:text-rose-400'}`}>
+                  {item.titulo}
+                </p>
+                <span className="font-mono-ticket text-[10px] text-zinc-500">
+                  {item.tipo} · {item.anio}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </>

@@ -3,5 +3,6 @@ export const COLECCIONES = Object.freeze({
   SESIONES: 'sesiones',
   USUARIOS: 'usuarios',
   POR_VER: 'porVer',
+  CARPETAS_POR_VER: 'carpetasPorVer',
   SUSCRIPCIONES_PUSH: 'suscripcionesPush'
 });

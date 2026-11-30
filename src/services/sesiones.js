@@ -1,4 +1,6 @@
 // Acceso a la colección de sesiones: la cartelera y, con `vista: true`, el historial de vistas.
+// `vista`: true = vista; false = desmarcada a mano (no se marca sola); ausente = se marcará
+// sola al llegar su hora (ver lib/titulos.js).
 import {
   collection,
   addDoc,
@@ -12,7 +14,8 @@ import {
   onSnapshot,
   query,
   orderBy,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { COLECCIONES } from '../lib/colecciones';
@@ -38,8 +41,12 @@ export const agregarSesion = async (nuevaSesion) => {
   return ref.id;
 };
 
-export const actualizarSesion = (id, datosActualizados) =>
-  updateDoc(refSesion(id), datosActualizados);
+/**
+ * Edita una sesión. Si cambia de fecha (`reprogramada`), vuelve a pasar sola a "vistas"
+ * cuando llegue su nueva hora, aunque antes alguien la hubiera desmarcado.
+ */
+export const actualizarSesion = (id, datosActualizados, { reprogramada = false } = {}) =>
+  updateDoc(refSesion(id), reprogramada ? { ...datosActualizados, vista: deleteField() } : datosActualizados);
 
 export const eliminarSesion = (id) => deleteDoc(refSesion(id));
 
@@ -47,9 +54,27 @@ export const eliminarSesion = (id) => deleteDoc(refSesion(id));
 export const marcarComoVista = (id, nombre) =>
   updateDoc(refSesion(id), { vista: true, vistaEn: serverTimestamp(), marcadaVistaPor: nombre });
 
-/** Deshace "vista": la sesión vuelve a la cartelera. */
+/** Pasa al historial, de una vez, las sesiones a las que ya les ha llegado su hora. */
+export const marcarVencidasComoVistas = async (ids) => {
+  if (ids.length === 0) return;
+  const batch = writeBatch(db);
+  ids.forEach((id) =>
+    batch.update(refSesion(id), { vista: true, vistaEn: serverTimestamp(), vistaAutomatica: true })
+  );
+  await batch.commit();
+};
+
+/**
+ * Deshace "vista": la sesión vuelve a la cartelera. Queda con `vista: false` para que,
+ * si su hora ya pasó, no vuelva a marcarse sola.
+ */
 export const desmarcarVista = (id) =>
-  updateDoc(refSesion(id), { vista: false, vistaEn: deleteField(), marcadaVistaPor: deleteField() });
+  updateDoc(refSesion(id), {
+    vista: false,
+    vistaEn: deleteField(),
+    marcadaVistaPor: deleteField(),
+    vistaAutomatica: deleteField()
+  });
 
 export const apuntarse = (sesionId, nombre) =>
   updateDoc(refSesion(sesionId), { asistentes: arrayUnion(nombre) });

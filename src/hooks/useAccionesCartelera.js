@@ -10,16 +10,29 @@ import {
 import { avisarCambioCartelera } from '../services/notificaciones';
 import { describirCambios } from '../lib/cambios';
 import { entradasDeUsuario } from '../lib/nombres';
+import { buscarDuplicado, mensajeDuplicado } from '../lib/titulos';
 
 /**
  * Acciones sobre la cartelera con sus reglas de negocio:
- * quién figura como anfitrión, quién queda apuntado y a quién se notifica.
+ * quién figura como anfitrión, quién queda apuntado, a quién se notifica
+ * y que un mismo título no esté programado dos veces ni a la vez en "Por ver".
+ *
+ * `sesiones`: todas (para buscar por id). `activas`: las aún no vistas. `pendientes`: "Por ver".
  */
-export function useAccionesCartelera(usuario, sesiones) {
+export function useAccionesCartelera(usuario, sesiones, { activas = [], pendientes = [] } = {}) {
   const buscarSesion = (id) => sesiones.find((s) => s.id === id);
 
-  /** `datos`: lo que rellena el formulario (título, fecha, nota...). */
-  const crear = async (datos) => {
+  const comprobarDuplicado = (titulo, excluir) => {
+    const duplicado = buscarDuplicado(titulo, { sesiones: activas, pendientes }, excluir);
+    if (duplicado) throw new Error(mensajeDuplicado(titulo, duplicado));
+  };
+
+  /**
+   * `datos`: lo que rellena el formulario (título, fecha, nota...).
+   * `desdePendienteId`: al programar desde "Por ver", ese título no cuenta como repetido.
+   */
+  const crear = async (datos, { desdePendienteId } = {}) => {
+    comprobarDuplicado(datos, { pendienteId: desdePendienteId });
     const sesionId = await agregarSesion({
       ...datos,
       autor: usuario.nombre, // quien propone es el anfitrión...
@@ -32,7 +45,12 @@ export function useAccionesCartelera(usuario, sesiones) {
   // Al editar no se tocan anfitrión ni asistentes, para no perder a nadie
   const actualizar = async (id, datos) => {
     const anterior = buscarSesion(id);
-    await actualizarSesion(id, { ...datos, editadoPor: usuario.nombre });
+    comprobarDuplicado(datos, { sesionId: id });
+    await actualizarSesion(
+      id,
+      { ...datos, editadoPor: usuario.nombre },
+      { reprogramada: anterior?.fechaHora !== datos.fechaHora }
+    );
 
     const cambios = describirCambios(anterior, datos);
     if (cambios.length > 0) avisarCambioCartelera({ tipo: 'cambio', sesionId: id, cambios });

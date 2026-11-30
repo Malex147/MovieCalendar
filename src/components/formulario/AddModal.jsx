@@ -18,7 +18,16 @@ const ETIQUETA_CON_ICONO =
  * Popup para crear o editar una sesión.
  * `plantilla` ({ titulo, nota }) rellena una sesión nueva, p. ej. al programar desde "Por ver".
  */
-export default function AddModal({ abierto, onCerrar, onCrear, onActualizar, sesionAEditar, plantilla, anfitrion }) {
+export default function AddModal({
+  abierto,
+  onCerrar,
+  onCrear,
+  onActualizar,
+  sesionAEditar,
+  plantilla,
+  anfitrion,
+  ubicacionDe
+}) {
   return (
     <Modal
       abierto={abierto}
@@ -29,6 +38,7 @@ export default function AddModal({ abierto, onCerrar, onCrear, onActualizar, ses
       <FormularioSesion
         sesionAEditar={sesionAEditar}
         plantilla={plantilla}
+        ubicacionDe={ubicacionDe}
         anfitrion={anfitrion}
         onCerrar={onCerrar}
         onCrear={onCrear}
@@ -61,7 +71,7 @@ const estadoInicial = (sesion, plantilla) => {
 };
 
 // Se monta cada vez que se abre el popup, así que su estado empieza siempre limpio
-function FormularioSesion({ sesionAEditar, plantilla, anfitrion, onCerrar, onCrear, onActualizar }) {
+function FormularioSesion({ sesionAEditar, plantilla, anfitrion, ubicacionDe, onCerrar, onCrear, onActualizar }) {
   const esEdicion = Boolean(sesionAEditar);
   const [form, setForm] = useState(() => estadoInicial(sesionAEditar, plantilla));
   // Si el título ya viene elegido (desde "Por ver"), se abre directamente el calendario
@@ -129,6 +139,7 @@ function FormularioSesion({ sesionAEditar, plantilla, anfitrion, onCerrar, onCre
             seleccionado={form.titulo}
             onSeleccionar={(titulo) => actualizar({ titulo })}
             autoFocus={!esEdicion}
+            ubicacionDe={ubicacionDe}
           />
         </div>
 
