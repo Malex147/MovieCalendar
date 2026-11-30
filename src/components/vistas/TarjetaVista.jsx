@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion';
 import { ArrowCounterClockwise, Trash, UsersThree } from '@phosphor-icons/react';
+import BotonDetalles from '../detalles/BotonDetalles';
 import { mismoNombre } from '../../lib/nombres';
 import { formatearDia } from '../../lib/fechas';
 
 /** Título ya visto: póster, cuándo y con quién. Se puede devolver a la cartelera o borrar. */
-export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBorrar }) {
+export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBorrar, onVerDetalles }) {
   const asistentes = sesion.asistentes || [];
 
   return (
@@ -16,14 +17,17 @@ export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBor
       className="group relative rounded-2xl overflow-hidden bg-zinc-950 border border-white/10 shadow-lg"
     >
       <div className="relative aspect-[2/3]">
-        <img
-          src={sesion.poster}
-          alt={sesion.titulo}
-          className="w-full h-full object-cover saturate-[.85] group-hover:saturate-100 transition"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent" />
+        {/* Todo el póster abre la ficha; lo que va encima son botones propios */}
+        <BotonDetalles titulo={sesion} onVerDetalles={onVerDetalles} className="absolute inset-0 w-full h-full">
+          <img
+            src={sesion.poster}
+            alt={sesion.titulo}
+            className="w-full h-full object-cover saturate-[.85] group-hover:saturate-100 transition"
+          />
+          <span className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent" />
+        </BotonDetalles>
 
-        <span className="absolute top-2 left-2 font-mono-ticket text-[10px] font-bold bg-emerald-400 text-zinc-950 px-2 py-0.5 rounded-full">
+        <span className="pointer-events-none absolute top-2 left-2 font-mono-ticket text-[10px] font-bold bg-emerald-400 text-zinc-950 px-2 py-0.5 rounded-full">
           VISTA · {formatearDia(sesion.fechaHora).toUpperCase()}
         </span>
 
@@ -48,7 +52,7 @@ export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBor
           </button>
         </div>
 
-        <div className="absolute bottom-2 left-2.5 right-2.5">
+        <div className="pointer-events-none absolute bottom-2 left-2.5 right-2.5">
           <p className="text-sm font-bold text-white line-clamp-2 leading-tight">{sesion.titulo}</p>
           <p className="font-mono-ticket text-[10px] text-zinc-400 mt-0.5">
             {sesion.tipo} · {sesion.anio}

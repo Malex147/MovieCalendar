@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../components/sesiones/ConfirmDeleteModal';
 import ListaPorVer from '../components/porVer/ListaPorVer';
 import AnadirPorVerModal from '../components/porVer/AnadirPorVerModal';
 import ListaVistas from '../components/vistas/ListaVistas';
+import DetallesModal from '../components/detalles/DetallesModal';
 import { formatearDia } from '../lib/fechas';
 import AddModal from '../components/formulario/AddModal';
 import SettingsModal from '../components/ajustes/SettingsModal';
@@ -24,7 +25,7 @@ import { useAccionesPorVer } from '../hooks/useAccionesPorVer';
 import { useUltimoValor } from '../hooks/useUltimoValor';
 import { useAhora } from '../hooks/useAhora';
 import { useSesionesVencidas } from '../hooks/useSesionesVencidas';
-import { estaVista, buscarDuplicado } from '../lib/titulos';
+import { estaVista, buscarDuplicado, estadoDeTitulo } from '../lib/titulos';
 import { suscribirACartelera } from '../services/sesiones';
 import { suscribirAPorVer } from '../services/porVer';
 import { suscribirACarpetas, ordenarCarpetas } from '../services/carpetas';
@@ -93,6 +94,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const [pendienteAQuitar, setPendienteAQuitar] = useState(null);
   const [vistaABorrar, setVistaABorrar] = useState(null);
   const [ajustesAbierto, setAjustesAbierto] = useState(false);
+  const [detalle, setDetalle] = useState(null); // título cuya ficha está abierta
 
   // Asegura que este dispositivo recibe los avisos de la cuenta conectada (si ya dio permiso)
   useEffect(() => {
@@ -141,7 +143,8 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
     onToggleAsistencia: accionesSesion.alternarAsistencia,
     onEditar: abrirParaEditar,
     onEliminar: setSesionAEliminar,
-    onMarcarVista: accionesSesion.marcarVista
+    onMarcarVista: accionesSesion.marcarVista,
+    onVerDetalles: setDetalle
   };
 
   // Qué datos necesita cada vista y cómo se pinta
@@ -185,6 +188,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
           onAnadir={(carpetaId) => setAnadirPorVer({ carpetaId })}
           onProgramar={abrirParaProgramar}
           onQuitar={setPendienteAQuitar}
+          onVerDetalles={setDetalle}
         />
       )
     },
@@ -197,6 +201,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
           usuarioActual={usuario.nombre}
           onDesmarcar={accionesSesion.desmarcar}
           onBorrar={setVistaABorrar}
+          onVerDetalles={setDetalle}
         />
       )
     }
@@ -282,6 +287,20 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         onCerrar={() => setAjustesAbierto(false)}
         usuario={usuario}
         onGuardarNombre={cambiarNombre}
+      />
+
+      <DetallesModal
+        titulo={detalle}
+        onCerrar={() => setDetalle(null)}
+        onVerDetalles={setDetalle}
+        estadoDe={(t) => estadoDeTitulo(t, { activas: sesiones, pendientes: porVer.datos, vistas })}
+        onAnadirPorVer={(t, carpetaId) =>
+          accionesPorVer.agregar(
+            { tmdbId: t.tmdbId, titulo: t.titulo, tipo: t.tipo, anio: t.anio, poster: t.poster },
+            '',
+            carpetaId
+          )
+        }
       />
 
       <AvisoNotificaciones />

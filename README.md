@@ -36,7 +36,7 @@ src/
 │   ├── porVer.js          Lista "Por ver" (títulos sin fecha) e interés
 │   ├── carpetas.js        Carpetas de "Por ver" (sagas, géneros...)
 │   ├── notificaciones.js  Suscripción push y aviso al servidor
-│   └── tmdb.js            Búsqueda de títulos
+│   └── tmdb.js            Búsqueda y ficha de TMDB (detalles, plataformas en España, saga), con caché
 ├── lib/                 Funciones puras compartidas con la Netlify Function
 │   └── nombres.js · fechas.js · cambios.js · colecciones.js
 └── components/
@@ -47,6 +47,7 @@ src/
     ├── porVer/          Lista "Por ver": carpetas y tarjetas que se arrastran (Reorder.Board,
     │                    estado en hooks/useTableroPorVer.js) y popups de añadir/mover
     ├── vistas/          Historial "Ya vistas", agrupado por meses
+    ├── detalles/        Ficha de un título (se abre al pulsar póster o título en cualquier tarjeta)
     ├── formulario/      Popup de sesión: buscador, calendario, selector de hora
     └── ajustes/         Perfil y notificaciones
 

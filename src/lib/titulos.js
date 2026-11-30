@@ -35,6 +35,22 @@ export const buscarDuplicado = (titulo, { sesiones = [], pendientes = [] }, excl
   return null;
 };
 
+/**
+ * En qué punto está un título para el grupo: 'programada', 'porVer', 'vista' o null.
+ * Devuelve { estado, elemento } (la sesión o el pendiente) o null.
+ */
+export const estadoDeTitulo = (titulo, { activas = [], pendientes = [], vistas = [] }) => {
+  const clave = claveTitulo(titulo);
+  const igual = (x) => claveTitulo(x) === clave;
+  const sesion = activas.find(igual);
+  if (sesion) return { estado: 'programada', elemento: sesion };
+  const pendiente = pendientes.find(igual);
+  if (pendiente) return { estado: 'porVer', elemento: pendiente };
+  const vista = vistas.find(igual);
+  if (vista) return { estado: 'vista', elemento: vista };
+  return null;
+};
+
 /** Etiqueta corta para marcar el título en el buscador. */
 export const etiquetaDuplicado = (duplicado) =>
   duplicado.donde === 'sesion'

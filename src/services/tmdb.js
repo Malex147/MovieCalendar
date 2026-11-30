@@ -1,22 +1,38 @@
-// Búsqueda de películas y series en TMDB.
+// Acceso a TMDB: búsqueda de títulos y ficha completa (detalles, plataformas, saga).
 const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = 'https://api.themoviedb.org/3';
-const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w342';
+const IMAGEN = 'https://image.tmdb.org/t/p';
 const POSTER_VACIO = 'https://placehold.co/342x513/18181b/a1a1aa?text=Sin+Poster';
+const IDIOMA = 'es-ES';
+/** País para "dónde verla" (catálogos de plataformas en España). */
+const REGION = 'ES';
 
 export const LONGITUD_MIN_BUSQUEDA = 2;
 const MAX_RESULTADOS = 6;
+const MAX_REPARTO = 8;
+
+const urlImagen = (ruta, tamano = 'w342') => (ruta ? `${IMAGEN}/${tamano}${ruta}` : null);
+const anioDe = (fecha) => (fecha ? fecha.split('-')[0] : 'Sin año');
+const tipoTmdb = (tipo) => (tipo === 'Serie' ? 'tv' : 'movie');
+
+/** GET a la API de TMDB con la clave y el idioma. Lanza un Error legible si falla. */
+const pedir = async (ruta, parametros = {}, { signal } = {}) => {
+  const params = new URLSearchParams({ api_key: API_KEY, language: IDIOMA, ...parametros });
+  const respuesta = await fetch(`${BASE_URL}${ruta}?${params}`, { signal });
+  if (!respuesta.ok) throw new Error(`TMDB respondió con un error (${respuesta.status}).`);
+  return respuesta.json();
+};
+
+// --- Búsqueda ---
 
 const aTitulo = (item) => {
   const esPelicula = item.media_type === 'movie';
-  const fecha = esPelicula ? item.release_date : item.first_air_date;
-
   return {
     tmdbId: item.id,
     titulo: esPelicula ? item.title : item.name,
     tipo: esPelicula ? 'Película' : 'Serie',
-    anio: fecha ? fecha.split('-')[0] : 'Sin año',
-    poster: item.poster_path ? `${IMAGE_BASE_URL}${item.poster_path}` : POSTER_VACIO
+    anio: anioDe(esPelicula ? item.release_date : item.first_air_date),
+    poster: urlImagen(item.poster_path) ?? POSTER_VACIO
   };
 };
 
@@ -26,20 +42,144 @@ const aTitulo = (item) => {
  */
 export const buscarTitulos = async (consulta, { signal } = {}) => {
   if (!consulta || consulta.trim().length < LONGITUD_MIN_BUSQUEDA) return [];
-
-  const params = new URLSearchParams({
-    api_key: API_KEY,
-    language: 'es-ES',
-    query: consulta.trim(),
-    include_adult: 'false'
-  });
-
-  const respuesta = await fetch(`${BASE_URL}/search/multi?${params}`, { signal });
-  if (!respuesta.ok) throw new Error(`TMDB respondió con un error (${respuesta.status}).`);
-
-  const { results = [] } = await respuesta.json();
+  const { results = [] } = await pedir(
+    '/search/multi',
+    { query: consulta.trim(), include_adult: 'false' },
+    { signal }
+  );
   return results
     .filter((item) => item.media_type === 'movie' || item.media_type === 'tv')
     .slice(0, MAX_RESULTADOS)
     .map(aTitulo);
+};
+
+// --- Ficha completa ---
+
+const ESTADOS_SERIE = {
+  'Returning Series': 'En emisión',
+  Ended: 'Finalizada',
+  Canceled: 'Cancelada',
+  'In Production': 'En producción',
+  Planned: 'Anunciada',
+  Pilot: 'Piloto'
+};
+
+const aPlataformas = (proveedores = []) =>
+  [...new Map(proveedores.map((p) => [p.provider_id, p])).values()] // sin repetidos
+    .sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99))
+    .map((p) => ({ id: p.provider_id, nombre: p.provider_name, logo: urlImagen(p.logo_path, 'w92') }));
+
+/** Dónde verla en España: suscripción, alquiler y compra (datos de JustWatch vía TMDB). */
+const aDondeVer = (respuesta) => {
+  const region = respuesta?.results?.[REGION];
+  if (!region) return null;
+  return {
+    enlace: region.link,
+    suscripcion: aPlataformas([...(region.flatrate || []), ...(region.free || []), ...(region.ads || [])]),
+    alquiler: aPlataformas(region.rent),
+    compra: aPlataformas(region.buy)
+  };
+};
+
+/** Primer tráiler (o teaser) de YouTube; prefiere el doblado al español. */
+const aTrailer = (videosEs = [], videosEn = []) => {
+  const deYoutube = (lista) => lista.filter((v) => v.site === 'YouTube');
+  const elegir = (lista) =>
+    deYoutube(lista).find((v) => v.type === 'Trailer') || deYoutube(lista).find((v) => v.type === 'Teaser');
+  const video = elegir(videosEs) || elegir(videosEn);
+  return video ? `https://www.youtube.com/watch?v=${video.key}` : null;
+};
+
+/** Ficha normalizada de una película o serie. */
+const aDetalles = (datos, tipo, { sinopsisAlternativa, videosEn }) => {
+  const esSerie = tipo === 'Serie';
+  const reparto = (datos.credits?.cast || []).slice(0, MAX_REPARTO).map((p) => ({
+    nombre: p.name,
+    personaje: p.character,
+    foto: urlImagen(p.profile_path, 'w185')
+  }));
+  const direccion = esSerie
+    ? (datos.created_by || []).map((p) => p.name)
+    : (datos.credits?.crew || []).filter((p) => p.job === 'Director').map((p) => p.name);
+  const proximo = datos.next_episode_to_air;
+
+  return {
+    tmdbId: datos.id,
+    tipo,
+    titulo: esSerie ? datos.name : datos.title,
+    tituloOriginal: esSerie ? datos.original_name : datos.original_title,
+    anio: anioDe(esSerie ? datos.first_air_date : datos.release_date),
+    poster: urlImagen(datos.poster_path) ?? POSTER_VACIO,
+    fondo: urlImagen(datos.backdrop_path, 'w780'),
+    lema: datos.tagline || '',
+    sinopsis: datos.overview || sinopsisAlternativa || '',
+    duracion: esSerie ? datos.episode_run_time?.[0] ?? null : datos.runtime || null,
+    generos: (datos.genres || []).map((g) => g.name),
+    valoracion: datos.vote_count > 0 ? Math.round(datos.vote_average * 10) / 10 : null,
+    votos: datos.vote_count || 0,
+    dondeVer: aDondeVer(datos['watch/providers']),
+    trailer: aTrailer(datos.videos?.results, videosEn),
+    reparto,
+    direccion,
+    // Solo películas
+    coleccion: datos.belongs_to_collection
+      ? { id: datos.belongs_to_collection.id, nombre: datos.belongs_to_collection.name }
+      : null,
+    // Solo series
+    temporadas: esSerie ? datos.number_of_seasons : null,
+    episodios: esSerie ? datos.number_of_episodes : null,
+    estado: esSerie ? ESTADOS_SERIE[datos.status] ?? datos.status : null,
+    proximoEpisodio: proximo
+      ? { fecha: proximo.air_date, temporada: proximo.season_number, episodio: proximo.episode_number, nombre: proximo.name }
+      : null
+  };
+};
+
+const cacheDetalles = new Map();
+const cacheColecciones = new Map();
+
+/**
+ * Ficha completa de un título ({ tmdbId, tipo }). Se guarda en memoria para no
+ * repetir peticiones al volver a abrirla.
+ */
+export const obtenerDetalles = async ({ tmdbId, tipo }, { signal } = {}) => {
+  const clave = `${tipo}-${tmdbId}`;
+  if (cacheDetalles.has(clave)) return cacheDetalles.get(clave);
+
+  const ruta = `/${tipoTmdb(tipo)}/${tmdbId}`;
+  const datos = await pedir(ruta, { append_to_response: 'credits,videos,watch/providers' }, { signal });
+
+  // Sin sinopsis o tráiler en español: se usa la versión en inglés
+  let alternativa = {};
+  if (!datos.overview || !(datos.videos?.results || []).length) {
+    const ingles = await pedir(ruta, { language: 'en-US', append_to_response: 'videos' }, { signal });
+    alternativa = { sinopsisAlternativa: ingles.overview, videosEn: ingles.videos?.results };
+  }
+
+  const detalles = aDetalles(datos, tipo, alternativa);
+  cacheDetalles.set(clave, detalles);
+  return detalles;
+};
+
+/** Películas de una saga (colección de TMDB), en orden de estreno; las no estrenadas al final. */
+export const obtenerColeccion = async (id, { signal } = {}) => {
+  if (cacheColecciones.has(id)) return cacheColecciones.get(id);
+
+  const datos = await pedir(`/collection/${id}`, {}, { signal });
+  const coleccion = {
+    id: datos.id,
+    nombre: datos.name,
+    partes: (datos.parts || [])
+      .map((p) => ({
+        tmdbId: p.id,
+        tipo: 'Película',
+        titulo: p.title,
+        anio: anioDe(p.release_date),
+        estreno: p.release_date || '',
+        poster: urlImagen(p.poster_path) ?? POSTER_VACIO
+      }))
+      .sort((a, b) => (a.estreno || '9999').localeCompare(b.estreno || '9999'))
+  };
+  cacheColecciones.set(id, coleccion);
+  return coleccion;
 };

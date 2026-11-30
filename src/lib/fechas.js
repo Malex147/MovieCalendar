@@ -29,6 +29,15 @@ export const ahoraFechaHora = () => {
   return unirFechaHora(aDiaISO(ahora), dosCifras(ahora.getHours()), dosCifras(ahora.getMinutes()));
 };
 
+/** Minutos → "2 h 35 min" / "45 min". */
+export const formatearDuracion = (minutos) => {
+  if (!minutos) return '';
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (!horas) return `${resto} min`;
+  return resto ? `${horas} h ${resto} min` : `${horas} h`;
+};
+
 /** "noviembre de 2026" a partir de "YYYY-MM-DD…" */
 export const formatearMes = (fechaHora = '') => formatearDia(fechaHora, { month: 'long', year: 'numeric' });
 

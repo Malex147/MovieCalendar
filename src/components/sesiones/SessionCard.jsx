@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Television, FilmSlate, UserCircle, Sparkle, UsersThree } from '@phosphor-icons/react';
 import BotonAsistencia from './BotonAsistencia';
 import AccionesSesion from './AccionesSesion';
+import BotonDetalles from '../detalles/BotonDetalles';
 import { estaApuntado, mismoNombre } from '../../lib/nombres';
 import { formatearDia, formatearHora } from '../../lib/fechas';
 
@@ -13,6 +14,7 @@ export default function SessionCard({
   onEliminar,
   onMarcarVista,
   onEditar,
+  onVerDetalles,
   index = 0
 }) {
   const diaSemana = formatearDia(sesion.fechaHora, { weekday: 'short' }).toUpperCase();
@@ -40,11 +42,13 @@ export default function SessionCard({
       {/* Parte principal */}
       <div className="relative flex-1 flex gap-3.5 sm:gap-5 p-3.5 sm:p-5">
         <div className="relative shrink-0 self-start">
-          <img
-            src={sesion.poster}
-            alt={sesion.titulo}
-            className="w-20 sm:w-28 h-30 sm:h-40 object-cover rounded-2xl shadow-xl ring-1 ring-white/15 group-hover:scale-[1.03] transition-transform duration-300"
-          />
+          <BotonDetalles titulo={sesion} onVerDetalles={onVerDetalles} className="block rounded-2xl">
+            <img
+              src={sesion.poster}
+              alt={sesion.titulo}
+              className="w-20 sm:w-28 h-30 sm:h-40 object-cover rounded-2xl shadow-xl ring-1 ring-white/15 group-hover:scale-[1.03] transition-transform duration-300"
+            />
+          </BotonDetalles>
           <span
             className={`absolute -bottom-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 font-mono-ticket text-[9px] sm:text-[10px] font-semibold uppercase px-2 sm:px-2.5 py-0.5 rounded-full shadow-md backdrop-blur-md ${
               esSerie
@@ -64,7 +68,9 @@ export default function SessionCard({
             </p>
 
             <h2 className="font-editorial text-xl sm:text-3xl text-white leading-tight line-clamp-2">
-              {sesion.titulo}
+              <BotonDetalles titulo={sesion} onVerDetalles={onVerDetalles} className="hover:underline underline-offset-4 decoration-1">
+                {sesion.titulo}
+              </BotonDetalles>
             </h2>
 
             {sesion.nota && (

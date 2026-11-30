@@ -36,7 +36,8 @@ export default function ListaPorVer({
   usuarioActual,
   onAnadir,
   onProgramar,
-  onQuitar
+  onQuitar,
+  onVerDetalles
 }) {
   const { estaPlegada, alternar } = useCarpetasPlegadas();
   const [modalNombre, setModalNombre] = useState(null); // null | { modo: 'crear' } | { modo: 'renombrar', carpeta }
@@ -56,6 +57,7 @@ export default function ListaPorVer({
     onMover: setPendienteAMover,
     onProgramar,
     onQuitar,
+    onVerDetalles,
     onEmpezarArrastre: tablero.empezarArrastre,
     onSoltar: tablero.soltar
   };

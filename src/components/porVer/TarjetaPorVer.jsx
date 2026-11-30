@@ -1,6 +1,7 @@
 import { Reorder, useDragControls } from 'framer-motion';
 import { CalendarPlus, DotsSixVertical, Eye, FolderSimple, Sparkle, Trash, UserCircle } from '@phosphor-icons/react';
 import BotonAsistencia from '../sesiones/BotonAsistencia';
+import BotonDetalles from '../detalles/BotonDetalles';
 import { estaApuntado, mismoNombre } from '../../lib/nombres';
 
 const BOTON_ICONO = 'p-1.5 rounded-full bg-black/75 text-zinc-300 transition cursor-pointer';
@@ -18,6 +19,7 @@ export default function TarjetaPorVer({
   onQuitar,
   onMarcarVisto,
   onMover,
+  onVerDetalles,
   onEmpezarArrastre,
   onSoltar,
   compacta = false
@@ -57,15 +59,17 @@ export default function TarjetaPorVer({
     >
       {/* Póster: pequeño a la izquierda en móvil, arriba en PC */}
       <div className="relative shrink-0 w-20 sm:w-full aspect-[2/3] sm:aspect-[16/10] overflow-hidden rounded-2xl sm:rounded-none">
-        <img
-          src={pendiente.poster}
-          alt=""
-          draggable={false}
-          className="w-full h-full object-cover sm:object-top pointer-events-none"
-        />
-        <div className="hidden sm:block absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/20 to-transparent" />
+        <BotonDetalles titulo={pendiente} onVerDetalles={onVerDetalles} className="absolute inset-0 w-full h-full">
+          <img
+            src={pendiente.poster}
+            alt=""
+            draggable={false}
+            className="w-full h-full object-cover sm:object-top pointer-events-none"
+          />
+          <span className="hidden sm:block absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/20 to-transparent" />
+        </BotonDetalles>
 
-        <span className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 font-mono-ticket text-[11px] font-bold min-w-6 h-6 px-1.5 flex items-center justify-center rounded-full bg-rose-500 text-white shadow">
+        <span className="pointer-events-none absolute top-1.5 left-1.5 sm:top-2 sm:left-2 font-mono-ticket text-[11px] font-bold min-w-6 h-6 px-1.5 flex items-center justify-center rounded-full bg-rose-500 text-white shadow">
           {posicion}
         </span>
 
@@ -106,7 +110,11 @@ export default function TarjetaPorVer({
             <p className="font-mono-ticket text-[10px] uppercase text-zinc-400">
               {pendiente.tipo} · {pendiente.anio}
             </p>
-            <h3 className="font-editorial text-xl text-white leading-tight line-clamp-2 mt-0.5">{pendiente.titulo}</h3>
+            <h3 className="font-editorial text-xl text-white leading-tight line-clamp-2 mt-0.5">
+              <BotonDetalles titulo={pendiente} onVerDetalles={onVerDetalles} className="hover:underline underline-offset-4 decoration-1">
+                {pendiente.titulo}
+              </BotonDetalles>
+            </h3>
           </div>
 
           {/* Asa de arrastre */}
