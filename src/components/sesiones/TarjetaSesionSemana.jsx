@@ -5,6 +5,7 @@ import AccionesSesion from './AccionesSesion';
 import BotonDetalles from '../detalles/BotonDetalles';
 import { estaApuntado } from '../../lib/nombres';
 import { formatearHora } from '../../lib/fechas';
+import { etiquetaEpisodios } from '../../lib/series';
 
 /**
  * Sesión dentro de la parrilla semanal: tarjeta horizontal en móvil, póster vertical en PC.
@@ -21,6 +22,7 @@ export default function TarjetaSesionSemana({
   onVerDetalles
 }) {
   const hora = formatearHora(sesion.fechaHora);
+  const episodios = etiquetaEpisodios(sesion);
   const asistentes = sesion.asistentes || [];
   const apuntado = estaApuntado(asistentes, usuarioActual);
   const alternar = () => onToggleAsistencia(sesion);
@@ -66,6 +68,7 @@ export default function TarjetaSesionSemana({
               {sesion.titulo}
             </BotonDetalles>
           </p>
+          {episodios && <p className="font-mono-ticket text-[10px] font-bold text-fuchsia-300 mt-0.5">{episodios}</p>}
 
           <div className="flex items-center justify-between gap-2 mt-2">
             <span className="inline-flex items-center gap-1 font-mono-ticket text-[10px] text-zinc-400">
@@ -110,6 +113,7 @@ export default function TarjetaSesionSemana({
         {/* El texto deja pasar el clic al póster; solo la fila de botones lo captura */}
         <div className="absolute bottom-2 left-2.5 right-2.5 pointer-events-none">
           <p className="text-xs font-bold text-white line-clamp-2 leading-tight">{sesion.titulo}</p>
+          {episodios && <p className="font-mono-ticket text-[10px] font-bold text-fuchsia-300 mt-0.5">{episodios}</p>}
 
           <div className="flex items-center justify-between gap-1 mt-1.5 pointer-events-auto">
             <span

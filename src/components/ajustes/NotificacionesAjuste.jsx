@@ -8,8 +8,8 @@ import {
   desactivarNotificaciones
 } from '../../services/notificaciones';
 
-/** Interruptor de avisos de este dispositivo, dentro de Ajustes de perfil. */
-export default function NotificacionesAjuste() {
+/** Interruptor de avisos de este dispositivo, dentro de tu perfil. */
+export default function NotificacionesAjuste({ className = '' }) {
   // cargando | activado | desactivado | sin-decidir | bloqueado | no-soportado | instalar-ios
   const [estado, setEstado] = useState('cargando');
   const [trabajando, setTrabajando] = useState(false);
@@ -48,7 +48,7 @@ export default function NotificacionesAjuste() {
   const puedeAlternar = ['activado', 'desactivado', 'sin-decidir'].includes(estado);
 
   return (
-    <div className="mt-6 pt-5 border-t border-white/10">
+    <div className={className}>
       <p className="font-mono-ticket text-[10px] uppercase tracking-wider text-zinc-400 mb-2">
         Notificaciones en este dispositivo
       </p>

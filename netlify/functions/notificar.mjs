@@ -18,6 +18,7 @@ import * as webpush from 'web-push';
 import { COLECCIONES } from '../../src/lib/colecciones.js';
 import { normalizarNombre } from '../../src/lib/nombres.js';
 import { formatearDia, formatearHora } from '../../src/lib/fechas.js';
+import { etiquetaEpisodios } from '../../src/lib/series.js';
 
 const VARIABLES_NECESARIAS = [
   'FIREBASE_SERVICE_ACCOUNT',
@@ -126,7 +127,7 @@ const CONSTRUCTORES = {
     const sesion = await leerSesion(db, evento.sesionId);
     return {
       mensaje: {
-        title: `🎬 Nueva sesión: ${sesion.titulo}`,
+        title: `🎬 Nueva sesión: ${sesion.titulo}${etiquetaEpisodios(sesion) ? ` (${etiquetaEpisodios(sesion)})` : ''}`,
         body: `${sesion.autor || autor} propone verla el ${cuando(sesion.fechaHora)}. ¿Te apuntas?`,
         icon: sesion.poster,
         tag: `sesion-${sesion.id}`

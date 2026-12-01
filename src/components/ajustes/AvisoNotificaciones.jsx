@@ -46,7 +46,7 @@ export default function AvisoNotificaciones() {
         icono={BellRinging}
         colorIcono="bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
         titulo="¿Te avisamos?"
-        subtitulo="Recibe un aviso cuando alguien proponga una sesión nueva o cambie una a la que te has apuntado. Puedes quitarlo cuando quieras desde Ajustes de perfil."
+        subtitulo="Recibe un aviso cuando alguien proponga una sesión nueva o cambie una a la que te has apuntado. Puedes quitarlo cuando quieras desde tu perfil."
       />
 
       {modo === 'instalar-ios' ? (

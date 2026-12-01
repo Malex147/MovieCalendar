@@ -1,4 +1,4 @@
-import { Ticket, CalendarBlank, BookmarkSimple, FilmReel } from '@phosphor-icons/react';
+import { Ticket, CalendarBlank, BookmarkSimple, FilmReel, ChartBar } from '@phosphor-icons/react';
 
 // Vistas de la cartelera. Para añadir una nueva basta con añadirla aquí
 // (y su contenido en pages/Cartelera.jsx). `ancha` usa todo el ancho de la página.
@@ -34,7 +34,18 @@ export const VISTAS = [
     titulo: 'Ya vistas',
     Icono: FilmReel,
     ancha: true
+  },
+  {
+    id: 'estadisticas',
+    etiqueta: 'Stats',
+    etiquetaLarga: 'Estadísticas',
+    titulo: 'Estadísticas',
+    Icono: ChartBar,
+    ancha: true
   }
 ];
 
-export const buscarVista = (id) => VISTAS.find((v) => v.id === id) ?? VISTAS[0];
+// Tu perfil: no sale entre las pestañas, se abre desde el botón de perfil.
+export const VISTA_PERFIL = { id: 'perfil', titulo: 'Mi perfil', ancha: true };
+
+export const buscarVista = (id) => [...VISTAS, VISTA_PERFIL].find((v) => v.id === id) ?? VISTAS[0];

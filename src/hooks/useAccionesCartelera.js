@@ -5,11 +5,14 @@ import {
   apuntarse,
   desapuntarse,
   marcarComoVista,
-  desmarcarVista
+  desmarcarVista,
+  valorarSesion,
+  quitarValoracion
 } from '../services/sesiones';
+import { esNotaValida } from '../lib/valoraciones';
 import { avisarCambioCartelera } from '../services/notificaciones';
 import { describirCambios } from '../lib/cambios';
-import { entradasDeUsuario } from '../lib/nombres';
+import { entradasDeUsuario, estaApuntado } from '../lib/nombres';
 import { buscarDuplicado, mensajeDuplicado } from '../lib/titulos';
 
 /**
@@ -78,5 +81,24 @@ export function useAccionesCartelera(usuario, sesiones, { activas = [], pendient
   const desmarcar = (sesion) => desmarcarVista(sesion.id);
   const borrarDelHistorial = (id) => eliminarSesion(id);
 
-  return { crear, actualizar, eliminar, alternarAsistencia, marcarVista, desmarcar, borrarDelHistorial };
+  /** Solo valora quien estaba apuntado. `nota` null = quitar la valoración. */
+  const valorar = async (sesion, nota) => {
+    if (!estaApuntado(sesion.asistentes, usuario.nombre)) {
+      throw new Error('Solo puede valorarla quien fue a verla.');
+    }
+    if (nota === null) return quitarValoracion(sesion.id, usuario.nombre);
+    if (!esNotaValida(nota)) throw new Error('La nota debe ir de 0 a 5, en medias estrellas.');
+    return valorarSesion(sesion.id, usuario.nombre, nota);
+  };
+
+  return {
+    crear,
+    actualizar,
+    eliminar,
+    alternarAsistencia,
+    marcarVista,
+    desmarcar,
+    borrarDelHistorial,
+    valorar
+  };
 }

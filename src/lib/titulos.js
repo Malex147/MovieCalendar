@@ -18,7 +18,7 @@ export const sesionesVencidas = (sesiones, ahora) =>
   sesiones.filter((s) => s.vista == null && s.fechaHora && s.fechaHora <= ahora);
 
 /**
- * Busca si un título ya está programado (sesión pendiente) o en "Por ver".
+ * Busca si un título ya está programado (sesión pendiente; las series no cuentan) o en "Por ver".
  * `excluir` permite ignorar el propio elemento (al editar una sesión o al programar desde Por ver).
  * Devuelve { donde: 'sesion' | 'porVer', elemento } o null.
  */
@@ -26,7 +26,9 @@ export const buscarDuplicado = (titulo, { sesiones = [], pendientes = [] }, excl
   if (!titulo) return null;
   const clave = claveTitulo(titulo);
 
-  const sesion = sesiones.find((s) => s.id !== excluir.sesionId && claveTitulo(s) === clave);
+  // Una serie sí puede tener varias sesiones pendientes (cada una con sus episodios)
+  const sesion =
+    titulo.tipo !== 'Serie' && sesiones.find((s) => s.id !== excluir.sesionId && claveTitulo(s) === clave);
   if (sesion) return { donde: 'sesion', elemento: sesion };
 
   const pendiente = pendientes.find((p) => p.id !== excluir.pendienteId && claveTitulo(p) === clave);

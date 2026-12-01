@@ -1,11 +1,16 @@
 import { motion } from 'framer-motion';
 import { ArrowCounterClockwise, Trash, UsersThree } from '@phosphor-icons/react';
 import BotonDetalles from '../detalles/BotonDetalles';
+import ValoracionSesion from './ValoracionSesion';
 import { mismoNombre } from '../../lib/nombres';
 import { formatearDia } from '../../lib/fechas';
+import { etiquetaEpisodios } from '../../lib/series';
 
-/** Título ya visto: póster, cuándo y con quién. Se puede devolver a la cartelera o borrar. */
-export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBorrar, onVerDetalles }) {
+/**
+ * Título ya visto: póster, cuándo, con quién y sus valoraciones.
+ * Se puede devolver a la cartelera o borrar.
+ */
+export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBorrar, onVerDetalles, onValorar }) {
   const asistentes = sesion.asistentes || [];
 
   return (
@@ -57,6 +62,9 @@ export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBor
           <p className="font-mono-ticket text-[10px] text-zinc-400 mt-0.5">
             {sesion.tipo} · {sesion.anio}
           </p>
+          {etiquetaEpisodios(sesion) && (
+            <p className="font-mono-ticket text-[10px] font-bold text-fuchsia-300 mt-0.5">{etiquetaEpisodios(sesion)}</p>
+          )}
           {asistentes.length > 0 && (
             <p className="flex items-start gap-1 mt-1.5 text-[10px] text-zinc-300" title={asistentes.join(', ')}>
               <UsersThree weight="fill" className="w-3 h-3 text-emerald-400 shrink-0 mt-px" />
@@ -72,6 +80,8 @@ export default function TarjetaVista({ sesion, usuarioActual, onDesmarcar, onBor
           )}
         </div>
       </div>
+
+      <ValoracionSesion sesion={sesion} usuarioActual={usuarioActual} onValorar={onValorar} />
     </motion.article>
   );
 }

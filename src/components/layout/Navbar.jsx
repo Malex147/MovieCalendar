@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, List, SignOut, UserCircle, GearSix } from '@phosphor-icons/react';
+import { Plus, List, SignOut, UserCircle } from '@phosphor-icons/react';
 import Logo from '../ui/Logo';
 import MenuMovil from './MenuMovil';
 import { VISTAS } from './vistas';
@@ -12,13 +12,15 @@ export default function Navbar({
   totalSesiones,
   usuario,
   onCerrarSesion,
-  onAbrirAjustes
+  onAbrirPerfil
 }) {
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08080a]/80 backdrop-blur-xl">
+      {/* En iPhone (app instalada, barra de estado translúcida) la cabecera empieza bajo la
+          hora y la batería; el fondo sí llega hasta arriba para cubrir esa zona. */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08080a]/80 backdrop-blur-xl pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <div className="max-w-6xl mx-auto px-4 h-16 sm:h-20 flex items-center justify-between gap-3">
           {/* Marca */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -67,14 +69,18 @@ export default function Navbar({
             <div className="flex items-center gap-1.5 pl-2 border-l border-white/10">
               <button
                 type="button"
-                onClick={onAbrirAjustes}
-                title="Ajustes de perfil"
-                aria-label="Ajustes de perfil"
-                className="inline-flex items-center gap-1.5 font-mono-ticket text-xs text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-full border border-white/10 whitespace-nowrap transition cursor-pointer"
+                onClick={onAbrirPerfil}
+                title="Mi perfil"
+                aria-label="Mi perfil"
+                aria-pressed={vista === 'perfil'}
+                className={`inline-flex items-center gap-1.5 font-mono-ticket text-xs px-3 py-1.5 rounded-full border whitespace-nowrap transition cursor-pointer ${
+                  vista === 'perfil'
+                    ? 'bg-white text-zinc-950 border-white'
+                    : 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border-white/10'
+                }`}
               >
                 <UserCircle weight="duotone" className="w-4 h-4 text-emerald-400" />
                 <span className="hidden lg:inline max-w-32 truncate">{usuario.nombre}</span>
-                <GearSix weight="bold" className="w-3.5 h-3.5 text-zinc-400 ml-0.5" />
               </button>
               <button
                 type="button"
@@ -117,7 +123,7 @@ export default function Navbar({
         vista={vista}
         setVista={setVista}
         onAbrirModal={onAbrirModal}
-        onAbrirAjustes={onAbrirAjustes}
+        onAbrirPerfil={onAbrirPerfil}
         onCerrarSesion={onCerrarSesion}
       />
     </>

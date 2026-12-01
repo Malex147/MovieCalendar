@@ -1,23 +1,21 @@
 import { useState } from 'react';
-import { GearSix, User, Check, SpinnerGap } from '@phosphor-icons/react';
+import { PencilSimple, User, Check, SpinnerGap } from '@phosphor-icons/react';
 import Modal, { BotonCerrar, CabeceraModal } from '../ui/Modal';
 import MensajeError from '../ui/MensajeError';
 import { BOTON_SECUNDARIO, CAMPO_TEXTO, ETIQUETA_CAMPO } from '../ui/estilos';
-import NotificacionesAjuste from './NotificacionesAjuste';
 
-/** Ajustes de perfil: cambiar el nombre único y activar las notificaciones. */
+/** Popup para cambiar el nombre único (se abre desde tu perfil). */
 export default function SettingsModal({ abierto, onCerrar, usuario, onGuardarNombre }) {
   return (
     <Modal abierto={abierto} onCerrar={onCerrar}>
       <BotonCerrar onClick={onCerrar} />
       <CabeceraModal
-        icono={GearSix}
+        icono={PencilSimple}
         colorIcono="bg-amber-400/15 border-amber-400/30 text-amber-300"
-        titulo="Ajustes de perfil"
-        subtitulo="Cambia tu nombre único. Se actualizará también en las sesiones a las que estés apuntado."
+        titulo="Cambiar nombre"
+        subtitulo="Tu nombre es único. Se actualizará también en las sesiones a las que estés apuntado y en tus valoraciones."
       />
       <FormularioNombre nombreActual={usuario.nombre} onGuardar={onGuardarNombre} onCerrar={onCerrar} />
-      <NotificacionesAjuste />
     </Modal>
   );
 }

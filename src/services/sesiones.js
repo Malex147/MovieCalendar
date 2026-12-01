@@ -19,6 +19,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { COLECCIONES } from '../lib/colecciones';
+import { normalizarNombre } from '../lib/nombres';
 
 const coleccionSesiones = () => collection(db, COLECCIONES.SESIONES);
 const refSesion = (id) => doc(db, COLECCIONES.SESIONES, id);
@@ -76,6 +77,19 @@ export const desmarcarVista = (id) =>
     vistaAutomatica: deleteField()
   });
 
+/** Guarda en la sesión la duración (min) y los géneros de TMDB, para las estadísticas. */
+export const guardarFichaBasica = (sesionId, { duracion, generos }) =>
+  updateDoc(refSesion(sesionId), { duracion, generos });
+
+/** Guarda (o cambia) la nota de una persona en una sesión vista. */
+export const valorarSesion = (sesionId, nombre, nota) =>
+  updateDoc(refSesion(sesionId), {
+    [`valoraciones.${normalizarNombre(nombre)}`]: { nombre, nota, actualizadoEn: serverTimestamp() }
+  });
+
+export const quitarValoracion = (sesionId, nombre) =>
+  updateDoc(refSesion(sesionId), { [`valoraciones.${normalizarNombre(nombre)}`]: deleteField() });
+
 export const apuntarse = (sesionId, nombre) =>
   updateDoc(refSesion(sesionId), { asistentes: arrayUnion(nombre) });
 
@@ -101,6 +115,15 @@ export const renombrarEnSesiones = async (batch, nombreAnterior, nombreNuevo) =>
     }
     if (sesion.autor === nombreAnterior) cambios.autor = nombreNuevo;
     if (sesion.creadoPor === nombreAnterior) cambios.creadoPor = nombreNuevo;
+
+    // La valoración va con la clave del slug: si cambia, se mueve a la nueva
+    const slugAnterior = normalizarNombre(nombreAnterior);
+    const valoracion = sesion.valoraciones?.[slugAnterior];
+    if (valoracion) {
+      const slugNuevo = normalizarNombre(nombreNuevo);
+      if (slugNuevo !== slugAnterior) cambios[`valoraciones.${slugAnterior}`] = deleteField();
+      cambios[`valoraciones.${slugNuevo}`] = { ...valoracion, nombre: nombreNuevo };
+    }
 
     if (Object.keys(cambios).length > 0) batch.update(docSesion.ref, cambios);
   });

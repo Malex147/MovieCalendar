@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth';
 import { auth, db } from './firebase';
 import { renombrarEnSesiones } from './sesiones';
+import { renombrarEnSeries } from './series';
 import { renombrarEnPorVer } from './porVer';
 import { COLECCIONES } from '../lib/colecciones';
 import { normalizarNombre } from '../lib/nombres';
@@ -135,6 +136,7 @@ export const cambiarNombreUsuario = async (nuevoNombreVisible) => {
   if (nombreAnterior) {
     await renombrarEnSesiones(batch, nombreAnterior, nombreNuevo);
     await renombrarEnPorVer(batch, nombreAnterior, nombreNuevo);
+    await renombrarEnSeries(batch, nombreAnterior, nombreNuevo);
   }
   await batch.commit();
 

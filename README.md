@@ -72,6 +72,13 @@ public/sw.js                      Service worker (instalación PWA + push)
   `marcadaVistaPor` o `vistaAutomatica`) sale de la cartelera y la parrilla y aparece en "Ya vistas".
   Al llegar su hora pasa sola a vistas (`lib/titulos.js` → `estaVista`); `vista: false` significa
   que alguien la desmarcó y ya no se marca sola (hasta que se cambie su fecha).
+  `valoraciones: { [slug]: { nombre, nota, actualizadoEn } }` guarda la nota de cada asistente
+  (0–5 en medias estrellas, `lib/valoraciones.js`); solo valora quien estaba apuntado.
+  Las sesiones de series pueden indicar `temporada`, `episodioDesde` y `episodioHasta`; el progreso
+  de la serie no se guarda, es el episodio más avanzado de sus sesiones vistas (`lib/series.js`).
+  Una serie puede tener varias sesiones pendientes a la vez.
+  Las vistas se completan solas con `duracion` (min; por episodio en series) y `generos[]` de
+  TMDB (`hooks/useFichasVistas.js`), una vez por título, para las estadísticas.
 - Un mismo título (`claveTitulo`: tipo + tmdbId) no puede estar a la vez en una sesión pendiente
   y en "Por ver", ni dos veces en el mismo sitio. Lo ya visto no cuenta.
 - `porVer/{pelicula|serie}-{tmdbId}` — títulos pendientes sin fecha: `tmdbId`, `titulo`, `tipo`,
@@ -81,4 +88,10 @@ public/sw.js                      Service worker (instalación PWA + push)
 - `carpetasPorVer/{id}` — carpetas de "Por ver": `nombre`, `creadoPor`, `creadoEn`. Al borrar una,
   sus títulos pasan a "sin carpeta" (`carpetaId: null`). Qué carpetas están plegadas se guarda en
   `localStorage` de cada dispositivo.
+- `series/{tmdbId}` — seguimiento de una serie: `tmdbId`, `titulo`, `anio`, `poster`, `estado`
+  (`viendo` | `pausa` | `terminada`) y `valoraciones: { T1: { [slug]: { nombre, nota } } }` por
+  temporada. Se crea al pausar, dejar o valorar. El progreso no se guarda: sale de las sesiones.
+  "Series en curso" (arriba de Por ver) son las series con sesiones con episodios que no están
+  `terminada`; en "Ya vistas" las sesiones de una temporada salen juntas (`lib/historial.js`) y
+  así cuentan también en las estadísticas.
 - `suscripcionesPush/{hash}` — un documento por dispositivo con avisos activados: `uid`, `suscripcion`.

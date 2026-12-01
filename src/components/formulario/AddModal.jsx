@@ -7,6 +7,9 @@ import BuscadorTitulos from './BuscadorTitulos';
 import CalendarioMensual from './CalendarioMensual';
 import SelectorHora from './SelectorHora';
 import { BotonDesplegable, PanelDesplegable } from './CampoDesplegable';
+import SelectorEpisodios from './SelectorEpisodios';
+import { useInfoSerie } from '../../hooks/useInfoSerie';
+import { episodioMasAvanzado, episodioSiguiente, tieneEpisodios } from '../../lib/series';
 import { formatearDia, hoyISO, separarFechaHora, unirFechaHora } from '../../lib/fechas';
 
 const HORA_POR_DEFECTO = { hora: '22', minuto: '00' };
@@ -17,6 +20,7 @@ const ETIQUETA_CON_ICONO =
 /**
  * Popup para crear o editar una sesión.
  * `plantilla` ({ titulo, nota }) rellena una sesión nueva, p. ej. al programar desde "Por ver".
+ * `historial` ({ activas, vistas }): sesiones del grupo, para proponer los siguientes episodios de una serie.
  */
 export default function AddModal({
   abierto,
@@ -26,7 +30,8 @@ export default function AddModal({
   sesionAEditar,
   plantilla,
   anfitrion,
-  ubicacionDe
+  ubicacionDe,
+  historial
 }) {
   return (
     <Modal
@@ -39,6 +44,7 @@ export default function AddModal({
         sesionAEditar={sesionAEditar}
         plantilla={plantilla}
         ubicacionDe={ubicacionDe}
+        historial={historial}
         anfitrion={anfitrion}
         onCerrar={onCerrar}
         onCrear={onCrear}
@@ -55,7 +61,8 @@ const estadoInicial = (sesion, plantilla) => {
       titulo: plantilla?.titulo ?? null,
       dia: hoyISO(),
       ...HORA_POR_DEFECTO,
-      nota: plantilla?.nota ?? ''
+      nota: plantilla?.nota ?? '',
+      episodios: undefined // se propone el siguiente episodio (ver `sugerirEpisodios`)
     };
   }
 
@@ -66,12 +73,35 @@ const estadoInicial = (sesion, plantilla) => {
     dia,
     hora: hora || HORA_POR_DEFECTO.hora,
     minuto: minuto || HORA_POR_DEFECTO.minuto,
-    nota: sesion.nota || ''
+    nota: sesion.nota || '',
+    // Una sesión antigua sin episodios se queda así salvo que se activen a mano
+    episodios: tieneEpisodios(sesion)
+      ? { temporada: sesion.temporada, desde: sesion.episodioDesde, hasta: sesion.episodioHasta }
+      : null
   };
 };
 
+/**
+ * Lo que toca ver de una serie: el episodio siguiente al más avanzado de todas sus
+ * sesiones (vistas o ya programadas). Si ya se llegó al final, se repite el último.
+ */
+const sugerirEpisodios = (tmdbId, sesiones, temporadas) => {
+  const ultimo = episodioMasAvanzado(sesiones, tmdbId);
+  const siguiente = episodioSiguiente(ultimo, temporadas) ?? ultimo;
+  return { temporada: siguiente.temporada, desde: siguiente.episodio, hasta: siguiente.episodio };
+};
+
 // Se monta cada vez que se abre el popup, así que su estado empieza siempre limpio
-function FormularioSesion({ sesionAEditar, plantilla, anfitrion, ubicacionDe, onCerrar, onCrear, onActualizar }) {
+function FormularioSesion({
+  sesionAEditar,
+  plantilla,
+  anfitrion,
+  ubicacionDe,
+  historial = { activas: [], vistas: [] },
+  onCerrar,
+  onCrear,
+  onActualizar
+}) {
   const esEdicion = Boolean(sesionAEditar);
   const [form, setForm] = useState(() => estadoInicial(sesionAEditar, plantilla));
   // Si el título ya viene elegido (desde "Por ver"), se abre directamente el calendario
@@ -81,6 +111,14 @@ function FormularioSesion({ sesionAEditar, plantilla, anfitrion, ubicacionDe, on
 
   const actualizar = (cambios) => setForm((actual) => ({ ...actual, ...cambios }));
   const alternarPanel = (panel) => setPanelAbierto((actual) => (actual === panel ? null : panel));
+
+  // Series: temporadas de TMDB y episodios (los elegidos o, si no se han tocado, los que tocan)
+  const esSerie = form.titulo?.tipo === 'Serie';
+  const tmdbSerie = esSerie ? form.titulo.tmdbId : null;
+  const { temporadas, cargando: cargandoTemporadas, error: errorTemporadas } = useInfoSerie(tmdbSerie);
+  const otrasSesiones = [...historial.activas, ...historial.vistas].filter((s) => s.id !== sesionAEditar?.id);
+  const sugeridos = esSerie ? sugerirEpisodios(tmdbSerie, otrasSesiones, temporadas) : null;
+  const episodios = esSerie ? (form.episodios === undefined ? sugeridos : form.episodios) : null;
 
   const horaTexto = `${form.hora}:${form.minuto}`;
   const puedeGuardar = Boolean(form.titulo && form.dia) && !guardando;
@@ -99,7 +137,13 @@ function FormularioSesion({ sesionAEditar, plantilla, anfitrion, ubicacionDe, on
       anio,
       poster,
       fechaHora: unirFechaHora(form.dia, form.hora, form.minuto),
-      nota: form.nota.trim()
+      nota: form.nota.trim(),
+      // Solo se escriben en series (o si la sesión ya los tenía, para poder quitarlos)
+      ...((esSerie || tieneEpisodios(sesionAEditar)) && {
+        temporada: episodios?.temporada ?? null,
+        episodioDesde: episodios?.desde ?? null,
+        episodioHasta: episodios?.hasta ?? null
+      })
     };
 
     try {
@@ -137,11 +181,27 @@ function FormularioSesion({ sesionAEditar, plantilla, anfitrion, ubicacionDe, on
           <span className={ETIQUETA_SECCION}>01. Película o Serie</span>
           <BuscadorTitulos
             seleccionado={form.titulo}
-            onSeleccionar={(titulo) => actualizar({ titulo })}
+            onSeleccionar={(titulo) => actualizar({ titulo, episodios: undefined })}
             autoFocus={!esEdicion}
             ubicacionDe={ubicacionDe}
           />
         </div>
+
+        {/* Solo series: qué episodios */}
+        {esSerie && (
+          <div>
+            <span className={ETIQUETA_SECCION}>Episodios</span>
+            <SelectorEpisodios
+              valor={episodios}
+              onCambiar={(nuevos) => actualizar({ episodios: nuevos })}
+              sugerido={sugeridos}
+              temporadas={temporadas}
+              cargando={cargandoTemporadas}
+              error={errorTemporadas}
+              ultimoVisto={episodioMasAvanzado(historial.vistas, tmdbSerie)}
+            />
+          </div>
+        )}
 
         {/* 2. Fecha y hora */}
         <div>
@@ -217,7 +277,7 @@ function FormularioSesion({ sesionAEditar, plantilla, anfitrion, ubicacionDe, on
               type="text"
               value={form.nota}
               onChange={(e) => actualizar({ nota: e.target.value })}
-              placeholder="Ej: T1 Ep 4 / Discord"
+              placeholder="Ej: Discord / Netflix"
               className="w-full bg-zinc-950 border border-white/10 focus:border-rose-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none"
             />
           </label>

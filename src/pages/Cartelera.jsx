@@ -10,6 +10,8 @@ import ListaPorVer from '../components/porVer/ListaPorVer';
 import AnadirPorVerModal from '../components/porVer/AnadirPorVerModal';
 import ListaVistas from '../components/vistas/ListaVistas';
 import DetallesModal from '../components/detalles/DetallesModal';
+import PanelEstadisticas from '../components/estadisticas/PanelEstadisticas';
+import PaginaPerfil from '../components/perfil/PaginaPerfil';
 import { formatearDia } from '../lib/fechas';
 import AddModal from '../components/formulario/AddModal';
 import SettingsModal from '../components/ajustes/SettingsModal';
@@ -22,12 +24,16 @@ import { VISTAS, buscarVista } from '../components/layout/vistas';
 import { useColeccionEnVivo } from '../hooks/useColeccionEnVivo';
 import { useAccionesCartelera } from '../hooks/useAccionesCartelera';
 import { useAccionesPorVer } from '../hooks/useAccionesPorVer';
+import { useAccionesSeries } from '../hooks/useAccionesSeries';
+import { seriesEnCurso } from '../lib/series';
 import { useUltimoValor } from '../hooks/useUltimoValor';
 import { useAhora } from '../hooks/useAhora';
 import { useSesionesVencidas } from '../hooks/useSesionesVencidas';
+import { useFichasVistas } from '../hooks/useFichasVistas';
 import { estaVista, buscarDuplicado, estadoDeTitulo } from '../lib/titulos';
 import { suscribirACartelera } from '../services/sesiones';
 import { suscribirAPorVer } from '../services/porVer';
+import { suscribirASeries } from '../services/series';
 import { suscribirACarpetas, ordenarCarpetas } from '../services/carpetas';
 import { cerrarSesionUsuario, cambiarNombreUsuario } from '../services/auth';
 import { sincronizarNotificaciones, olvidarEsteDispositivo } from '../services/notificaciones';
@@ -50,7 +56,9 @@ const TEXTOS_BORRAR_VISTA = {
   error: 'No se pudo borrar. Inténtalo de nuevo.'
 };
 
-const SUBTITULOS = { porVer: 'Lista compartida', vistas: 'Historial del grupo' };
+const SUBTITULOS = { porVer: 'Lista compartida', vistas: 'Historial del grupo', estadisticas: 'Lo que dice el grupo',
+  perfil: 'Tu butaca'
+};
 
 /** Pantalla principal para un usuario conectado. */
 export default function Cartelera({ usuario, onUsuarioActualizado }) {
@@ -62,8 +70,15 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const sesiones = cartelera.datos.filter((s) => !estaVista(s, ahora));
   const vistas = cartelera.datos.filter((s) => estaVista(s, ahora));
   useSesionesVencidas(cartelera.datos, ahora, !cartelera.cargando);
+  useFichasVistas(vistas, !cartelera.cargando); // duración y géneros para las estadísticas
 
   const carpetas = useColeccionEnVivo(suscribirACarpetas);
+  // Estado y valoraciones por temporada de las series (el progreso sale de las sesiones).
+  // Si no se puede leer, el resto de la app sigue funcionando.
+  const series = useColeccionEnVivo(suscribirASeries);
+  const accionesSeries = useAccionesSeries(usuario, series.datos);
+  const enCurso = seriesEnCurso({ activas: sesiones, vistas }, series.datos);
+  const errorSeries = series.error && `No se pudo leer el seguimiento de series: ${series.error}`;
   const accionesSesion = useAccionesCartelera(usuario, cartelera.datos, {
     activas: sesiones,
     pendientes: porVer.datos
@@ -86,14 +101,15 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const [vistaId, setVistaId] = useState(VISTAS[0].id);
   const vista = buscarVista(vistaId);
 
-  // Formulario de sesión: cerrado (null), nueva ({}), editar ({ sesion }) o programar desde Por ver ({ pendiente })
+  // Formulario de sesión: cerrado (null), nueva ({}), editar ({ sesion }), programar desde Por ver ({ pendiente })
+  // o los siguientes episodios de una serie en curso ({ serie })
   const [formulario, setFormulario] = useState(null);
   const formularioVisible = useUltimoValor(formulario); // conserva el contenido al cerrar
   const [sesionAEliminar, setSesionAEliminar] = useState(null);
   const [anadirPorVer, setAnadirPorVer] = useState(null); // null | { carpetaId }
   const [pendienteAQuitar, setPendienteAQuitar] = useState(null);
   const [vistaABorrar, setVistaABorrar] = useState(null);
-  const [ajustesAbierto, setAjustesAbierto] = useState(false);
+  const [ajustesAbierto, setAjustesAbierto] = useState(false); // popup de cambiar nombre
   const [detalle, setDetalle] = useState(null); // título cuya ficha está abierta
 
   // Asegura que este dispositivo recibe los avisos de la cuenta conectada (si ya dio permiso)
@@ -113,11 +129,15 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const abrirParaCrear = () => setFormulario({});
   const abrirParaEditar = (sesion) => setFormulario({ sesion });
   const abrirParaProgramar = (pendiente) => setFormulario({ pendiente });
+  const abrirParaSerie = (serie) => setFormulario({ serie });
 
   // Al programar un título de "Por ver", sale de la lista una vez creada la sesión
   const crearSesion = async (datos) => {
     const pendiente = formulario?.pendiente;
     await accionesSesion.crear(datos, { desdePendienteId: pendiente?.id });
+    if (datos.tipo === 'Serie') {
+      await accionesSeries.reactivar(datos).catch((err) => console.warn('No se pudo reactivar la serie:', err));
+    }
     if (pendiente) {
       await accionesPorVer.quitar(pendiente.id).catch((err) => {
         console.warn('Sesión creada, pero no se pudo quitar de Por ver:', err);
@@ -127,7 +147,10 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
 
   const sesionEditada = formularioVisible?.sesion;
   const pendienteAProgramar = formularioVisible?.pendiente;
-  const plantilla = pendienteAProgramar && {
+  const serieAProgramar = formularioVisible?.serie;
+  const plantilla = serieAProgramar
+    ? { titulo: { tmdbId: serieAProgramar.tmdbId, titulo: serieAProgramar.titulo, tipo: 'Serie', anio: serieAProgramar.anio, poster: serieAProgramar.poster }, nota: '' }
+    : pendienteAProgramar && {
     titulo: {
       tmdbId: pendienteAProgramar.tmdbId,
       titulo: pendienteAProgramar.titulo,
@@ -189,6 +212,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
           onProgramar={abrirParaProgramar}
           onQuitar={setPendienteAQuitar}
           onVerDetalles={setDetalle}
+          series={{ enCurso, acciones: accionesSeries, error: errorSeries, onProgramar: abrirParaSerie }}
         />
       )
     },
@@ -198,9 +222,33 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
       pintar: () => (
         <ListaVistas
           sesiones={vistas}
+          series={series.datos}
+          error={errorSeries}
           usuarioActual={usuario.nombre}
           onDesmarcar={accionesSesion.desmarcar}
           onBorrar={setVistaABorrar}
+          onVerDetalles={setDetalle}
+          onValorar={(elemento, nota) =>
+            elemento.esTemporada ? accionesSeries.valorar(elemento, nota) : accionesSesion.valorar(elemento, nota)
+          }
+        />
+      )
+    },
+    estadisticas: {
+      fuente: cartelera,
+      cargando: 'Contando butacas...',
+      pintar: () => <PanelEstadisticas vistas={vistas} series={series.datos} onVerDetalles={setDetalle} />
+    },
+    perfil: {
+      fuente: cartelera,
+      cargando: 'Buscando tu butaca...',
+      pintar: () => (
+        <PaginaPerfil
+          usuario={usuario}
+          vistas={vistas}
+          series={series.datos}
+          onCambiarNombre={() => setAjustesAbierto(true)}
+          onIrAVistas={() => setVistaId('vistas')}
           onVerDetalles={setDetalle}
         />
       )
@@ -225,7 +273,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         totalSesiones={sesiones.length}
         usuario={usuario}
         onCerrarSesion={cerrarSesion}
-        onAbrirAjustes={() => setAjustesAbierto(true)}
+        onAbrirPerfil={() => setVistaId('perfil')}
       />
 
       <main
@@ -250,6 +298,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         onCrear={crearSesion}
         onActualizar={accionesSesion.actualizar}
         ubicacionDe={ubicacionDe({ sesionId: sesionEditada?.id, pendienteId: pendienteAProgramar?.id })}
+        historial={{ activas: sesiones, vistas }}
       />
 
       <ConfirmDeleteModal

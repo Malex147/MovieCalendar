@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Reorder } from 'framer-motion';
 import { BookmarkSimple, FolderSimplePlus, Plus } from '@phosphor-icons/react';
 import CarpetaPorVer from './CarpetaPorVer';
+import SeriesEnCurso from './SeriesEnCurso';
 import GrupoPorVer from './GrupoPorVer';
 import ModalNombreCarpeta from './ModalNombreCarpeta';
 import ModalMoverCarpeta from './ModalMoverCarpeta';
@@ -26,8 +27,9 @@ const textosBorrarCarpeta = (n) => ({
 });
 
 /**
- * Vista "Por ver": títulos sin fecha organizados en carpetas desplegables.
- * Se ordenan arrastrando, también de una carpeta a otra.
+ * Vista "Por ver": arriba las series que el grupo está siguiendo y debajo los títulos
+ * sin fecha, organizados en carpetas desplegables (se ordenan arrastrando).
+ * `series`: { enCurso, acciones, error, onProgramar } para "Series en curso".
  */
 export default function ListaPorVer({
   pendientes,
@@ -37,7 +39,8 @@ export default function ListaPorVer({
   onAnadir,
   onProgramar,
   onQuitar,
-  onVerDetalles
+  onVerDetalles,
+  series
 }) {
   const { estaPlegada, alternar } = useCarpetasPlegadas();
   const [modalNombre, setModalNombre] = useState(null); // null | { modo: 'crear' } | { modo: 'renombrar', carpeta }
@@ -107,6 +110,16 @@ export default function ListaPorVer({
           </button>
         </div>
       </div>
+
+      {series && (
+        <SeriesEnCurso
+          series={series.enCurso}
+          acciones={series.acciones}
+          error={series.error}
+          onProgramar={series.onProgramar}
+          onVerDetalles={onVerDetalles}
+        />
+      )}
 
       {pendientes.length === 0 && !hayCarpetas ? (
         <EstadoVacio

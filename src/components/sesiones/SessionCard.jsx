@@ -5,6 +5,7 @@ import AccionesSesion from './AccionesSesion';
 import BotonDetalles from '../detalles/BotonDetalles';
 import { estaApuntado, mismoNombre } from '../../lib/nombres';
 import { formatearDia, formatearHora } from '../../lib/fechas';
+import { etiquetaEpisodios } from '../../lib/series';
 
 /** Tarjeta estilo entrada de cine ("pase de sala") para la vista de lista. */
 export default function SessionCard({
@@ -22,6 +23,7 @@ export default function SessionCard({
   const hora = formatearHora(sesion.fechaHora);
 
   const esSerie = sesion.tipo === 'Serie';
+  const episodios = etiquetaEpisodios(sesion);
   const asistentes = sesion.asistentes || [];
 
   return (
@@ -72,6 +74,12 @@ export default function SessionCard({
                 {sesion.titulo}
               </BotonDetalles>
             </h2>
+
+            {episodios && (
+              <p className="mt-1.5">
+                <span className="inline-flex items-center font-mono-ticket text-[11px] sm:text-xs font-bold text-fuchsia-200 bg-fuchsia-500/15 border border-fuchsia-400/30 px-2 py-0.5 rounded-full">{episodios}</span>
+              </p>
+            )}
 
             {sesion.nota && (
               <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-amber-200/90 bg-amber-400/10 border border-amber-400/20 px-2.5 sm:px-3 py-1 rounded-full max-w-full">

@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, SignOut, GearSix } from '@phosphor-icons/react';
+import { Plus, SignOut, UserCircle } from '@phosphor-icons/react';
 import { BotonCerrar } from '../ui/Modal';
 import { VISTAS } from './vistas';
 
@@ -11,7 +11,7 @@ export default function MenuMovil({
   vista,
   setVista,
   onAbrirModal,
-  onAbrirAjustes,
+  onAbrirPerfil,
   onCerrarSesion
 }) {
   // Cada opción del menú hace su acción y cierra el menú
@@ -37,7 +37,7 @@ export default function MenuMovil({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-            className="fixed top-0 right-0 bottom-0 z-50 w-72 max-w-[82vw] bg-zinc-950 border-l border-white/15 p-6 flex flex-col justify-between shadow-2xl md:hidden"
+            className="fixed top-0 right-0 bottom-0 z-50 w-72 max-w-[82vw] bg-zinc-950 border-l border-white/15 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pr-[calc(1.5rem+env(safe-area-inset-right))] flex flex-col justify-between shadow-2xl md:hidden"
           >
             <div>
               <div className="flex items-center justify-between pb-5 border-b border-white/10">
@@ -84,11 +84,11 @@ export default function MenuMovil({
 
               <button
                 type="button"
-                onClick={alPulsar(onAbrirAjustes)}
+                onClick={alPulsar(onAbrirPerfil)}
                 className="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-zinc-200 font-mono-ticket text-xs py-3 rounded-2xl border border-white/10 transition cursor-pointer"
               >
-                <GearSix weight="bold" className="w-4 h-4 text-amber-400" />
-                <span>Ajustes de perfil</span>
+                <UserCircle weight="duotone" className="w-4 h-4 text-emerald-400" />
+                <span>Mi perfil</span>
               </button>
 
               <button

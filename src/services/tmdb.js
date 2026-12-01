@@ -161,6 +161,55 @@ export const obtenerDetalles = async ({ tmdbId, tipo }, { signal } = {}) => {
   return detalles;
 };
 
+// Géneros de series que TMDB junta en uno: se separan para que cuadren con los de películas
+const GENEROS_COMBINADOS = {
+  10759: ['Acción', 'Aventura'],
+  10765: ['Ciencia ficción', 'Fantasía'],
+  10768: ['Bélica', 'Política']
+};
+
+/**
+ * Lo mínimo para las estadísticas: duración en minutos (de la película o de un episodio)
+ * y géneros. Una sola petición, sin reparto ni vídeos.
+ */
+export const obtenerFichaBasica = async ({ tmdbId, tipo }, { signal } = {}) => {
+  const datos = await pedir(`/${tipoTmdb(tipo)}/${tmdbId}`, {}, { signal });
+  const generos = (datos.genres || []).flatMap((g) => GENEROS_COMBINADOS[g.id] ?? [g.name]);
+  return {
+    // Muchas series nuevas no traen `episode_run_time`: se usa la del último episodio emitido
+    duracion:
+      tipo === 'Serie'
+        ? datos.episode_run_time?.[0] || datos.last_episode_to_air?.runtime || null
+        : datos.runtime || null,
+    generos: [...new Set(generos)]
+  };
+};
+
+const cacheSeries = new Map();
+
+/**
+ * Lo necesario para seguir una serie: temporadas con su número de episodios
+ * ([{ numero, nombre, episodios }], sin especiales), estado ("En emisión"...) y
+ * el próximo episodio que se emitirá ({ fecha, temporada, episodio } o null).
+ */
+export const obtenerInfoSerie = async (tmdbId, { signal } = {}) => {
+  if (cacheSeries.has(tmdbId)) return cacheSeries.get(tmdbId);
+  const datos = await pedir(`/tv/${tmdbId}`, {}, { signal });
+  const proximo = datos.next_episode_to_air;
+  const info = {
+    temporadas: (datos.seasons || [])
+      .filter((t) => t.season_number > 0 && t.episode_count > 0)
+      .map((t) => ({ numero: t.season_number, nombre: t.name, episodios: t.episode_count }))
+      .sort((a, b) => a.numero - b.numero),
+    estado: ESTADOS_SERIE[datos.status] ?? datos.status ?? null,
+    proximoEpisodio: proximo
+      ? { fecha: proximo.air_date, temporada: proximo.season_number, episodio: proximo.episode_number }
+      : null
+  };
+  cacheSeries.set(tmdbId, info);
+  return info;
+};
+
 /** Películas de una saga (colección de TMDB), en orden de estreno; las no estrenadas al final. */
 export const obtenerColeccion = async (id, { signal } = {}) => {
   if (cacheColecciones.has(id)) return cacheColecciones.get(id);

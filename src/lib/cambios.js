@@ -1,4 +1,5 @@
 import { separarFechaHora, formatearDiaYHora, formatearHora } from './fechas.js';
+import { etiquetaEpisodios } from './series.js';
 
 /**
  * Frases cortas con lo que ha cambiado en una sesión, para la notificación a los apuntados.
@@ -18,6 +19,12 @@ export const describirCambios = (anterior, nueva) => {
     cambios.push(`nueva fecha: ${formatearDiaYHora(nueva.fechaHora)}`);
   } else if (antes.hora !== despues.hora || antes.minuto !== despues.minuto) {
     cambios.push(`nueva hora: ${formatearHora(nueva.fechaHora)}`);
+  }
+
+  const episodiosAntes = etiquetaEpisodios(anterior);
+  const episodiosDespues = etiquetaEpisodios(nueva);
+  if (episodiosAntes !== episodiosDespues) {
+    cambios.push(episodiosDespues ? `episodios: ${episodiosDespues}` : 'sin episodios indicados');
   }
 
   if ((anterior.nota || '') !== (nueva.nota || '')) {
