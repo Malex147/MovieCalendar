@@ -13,58 +13,14 @@
 // Nota: NO se usa 'firebase-admin/auth'. Carga una librería (jose) que el runtime de
 // Netlify Functions no puede cargar y tumbaba la función entera. El token se verifica
 // con la API REST de Firebase Auth (ver verificarUsuario).
-import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-import * as webpush from 'web-push';
 import { COLECCIONES } from '../../src/lib/colecciones.js';
-import { normalizarNombre } from '../../src/lib/nombres.js';
-import { formatearDia, formatearDiaYHora, formatearHora } from '../../src/lib/fechas.js';
+import { formatearDiaYHora } from '../../src/lib/fechas.js';
 import { opcionesOrdenadas } from '../../src/lib/votaciones.js';
 import { etiquetaEpisodios } from '../../src/lib/series.js';
+import { ErrorHttp, TODOS, cuando, enviar, iniciarServicios, respuesta, uidsDeAsistentes } from '../lib/push.mjs';
 
-const VARIABLES_NECESARIAS = [
-  'FIREBASE_SERVICE_ACCOUNT',
-  'VAPID_PRIVATE_KEY',
-  'VITE_VAPID_PUBLIC_KEY',
-  'VITE_FIREBASE_API_KEY'
-];
 const URL_VERIFICAR_TOKEN = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup';
 const MAX_CAMBIOS = 4;
-const TTL_SEGUNDOS = 60 * 60 * 24;
-const TODOS = null; // destinatarios: todos los usuarios suscritos
-
-class ErrorHttp extends Error {
-  constructor(status, mensaje) {
-    super(mensaje);
-    this.status = status;
-  }
-}
-
-const respuesta = (status, cuerpo) =>
-  new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
-
-const cuando = (fechaHora) =>
-  `${formatearDia(fechaHora, { weekday: 'long', day: 'numeric', month: 'short' })} a las ${formatearHora(fechaHora)}`;
-
-// --- Configuración ---
-
-const iniciarServicios = () => {
-  const faltan = VARIABLES_NECESARIAS.filter((nombre) => !process.env[nombre]);
-  if (faltan.length > 0) {
-    console.error('Faltan variables de entorno:', faltan.join(', '));
-    throw new ErrorHttp(500, 'Notificaciones no configuradas');
-  }
-
-  if (!getApps().length) {
-    initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-  }
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || process.env.URL || 'https://moviecalendar.netlify.app',
-    process.env.VITE_VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  );
-  return getFirestore();
-};
 
 /**
  * Solo usuarios con sesión iniciada pueden disparar avisos.
@@ -102,17 +58,6 @@ const leerEvento = async (req) => {
   } catch {
     throw new ErrorHttp(400, 'JSON no válido');
   }
-};
-
-// --- Destinatarios ---
-
-/** Pasa los nombres de los asistentes a UIDs usando usuarios/{slug}. */
-const uidsDeAsistentes = async (db, asistentes = []) => {
-  const slugs = [...new Set(asistentes.map(normalizarNombre).filter(Boolean))];
-  if (slugs.length === 0) return new Set();
-
-  const docs = await db.getAll(...slugs.map((slug) => db.collection(COLECCIONES.USUARIOS).doc(slug)));
-  return new Set(docs.filter((d) => d.exists).map((d) => d.get('uid')));
 };
 
 const leerSesion = async (db, sesionId) => {
@@ -186,42 +131,11 @@ const CONSTRUCTORES = {
   }
 };
 
-// --- Envío ---
-
-/** Envía el aviso a cada dispositivo suscrito (nunca a quien hizo el cambio) y limpia los caducados. */
-const enviar = async (db, { mensaje, destinatarios }, uidAutor) => {
-  const suscripciones = await db.collection(COLECCIONES.SUSCRIPCIONES_PUSH).get();
-  const objetivo = suscripciones.docs.filter((d) => {
-    const uid = d.get('uid');
-    return uid !== uidAutor && (destinatarios === TODOS || destinatarios.has(uid));
-  });
-
-  const payload = JSON.stringify({ ...mensaje, url: '/' });
-  const resultados = await Promise.allSettled(
-    objetivo.map((d) => webpush.sendNotification(d.get('suscripcion'), payload, { TTL: TTL_SEGUNDOS }))
-  );
-
-  // 404/410: el dispositivo desinstaló la app o retiró el permiso
-  const borrados = [];
-  resultados.forEach((r, i) => {
-    if (r.status === 'fulfilled') return;
-    const codigo = r.reason?.statusCode;
-    if (codigo === 404 || codigo === 410) borrados.push(objetivo[i].ref.delete());
-    else console.warn('Fallo enviando push:', codigo, r.reason?.body || r.reason?.message);
-  });
-  await Promise.all(borrados);
-
-  return {
-    enviadas: resultados.filter((r) => r.status === 'fulfilled').length,
-    caducadas: borrados.length
-  };
-};
-
 export default async (req) => {
   if (req.method !== 'POST') return respuesta(405, { error: 'Método no permitido' });
 
   try {
-    const db = iniciarServicios();
+    const db = iniciarServicios(['VITE_FIREBASE_API_KEY']);
     const usuario = await verificarUsuario(req);
     const evento = await leerEvento(req);
 

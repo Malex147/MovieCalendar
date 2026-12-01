@@ -4,7 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "npm run iconos",
     "dev": "vite",
+    "iconos": "node scripts/generar-iconos.mjs",
+    "prebuild": "npm run iconos",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -28,6 +31,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
+    "sharp": "^0.34.4",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.6"
   }

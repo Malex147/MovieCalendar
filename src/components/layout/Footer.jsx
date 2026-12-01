@@ -1,10 +1,12 @@
+import { NOMBRE_APP } from '../../lib/marca';
+
 export default function Footer() {
   return (
     <footer className="mt-20 border-t border-white/10 py-8 px-4">
       <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
         <div>
           <p className="font-editorial text-lg text-zinc-300">
-            Sala Privada · Cine Club
+            {NOMBRE_APP} · Cine Club
           </p>
           <p className="font-mono-ticket text-[11px] text-zinc-500 mt-0.5">
             Este producto utiliza la API de TMDB, pero no está avalado ni certificado por TMDB.

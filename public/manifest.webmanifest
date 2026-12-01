@@ -1,6 +1,6 @@
 {
-  "name": "Sala Privada · Cartelera",
-  "short_name": "Sala Privada",
+  "name": "Zorzine",
+  "short_name": "Zorzine",
   "description": "Cartelera privada para quedar a ver pelis y series con los amigos.",
   "lang": "es",
   "id": "/",
@@ -11,8 +11,8 @@
   "background_color": "#08080a",
   "theme_color": "#08080a",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/icon-192.png?v=d407bada", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png?v=d407bada", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png?v=d407bada", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

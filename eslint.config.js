@@ -19,8 +19,8 @@ export default defineConfig([
     },
   },
   {
-    // Netlify Functions (Node)
-    files: ['netlify/functions/**/*.{js,mjs}'],
+    // Netlify Functions y scripts (Node)
+    files: ['netlify/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },

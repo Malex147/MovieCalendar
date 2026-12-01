@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, List, SignOut, UserCircle } from '@phosphor-icons/react';
 import Logo from '../ui/Logo';
+import { NOMBRE_APP } from '../../lib/marca';
 import MenuMovil from './MenuMovil';
 import { VISTAS } from './vistas';
 import { opcionSegmentada } from '../ui/estilos';
@@ -27,7 +28,7 @@ export default function Navbar({
             <Logo />
             <div className="min-w-0">
               <span className="font-editorial text-xl sm:text-2xl text-white tracking-tight block leading-none truncate">
-                Sala Privada
+                {NOMBRE_APP}
               </span>
               <span className="font-mono-ticket text-[10px] uppercase tracking-widest text-zinc-400 block mt-0.5">
                 {totalSesiones} {totalSesiones === 1 ? 'pase activo' : 'pases activos'}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { User, LockKey, Eye, EyeSlash, SpinnerGap } from '@phosphor-icons/react';
 import Logo from '../ui/Logo';
+import { NOMBRE_APP } from '../../lib/marca';
 import MensajeError from '../ui/MensajeError';
 import { BOTON_PRINCIPAL, CAMPO_TEXTO, ETIQUETA_CAMPO, opcionSegmentada } from '../ui/estilos';
 import { iniciarSesionUsuario, registrarUsuario } from '../../services/auth';
@@ -65,7 +66,7 @@ export default function AuthScreen() {
         <div className="flex flex-col items-center text-center mb-6">
           <Logo tamano="grande" className="mb-3" />
           <p className="font-mono-ticket text-[10px] uppercase tracking-[0.2em] text-rose-400">Acceso Privado</p>
-          <h1 className="font-editorial text-3xl sm:text-4xl text-white mt-0.5">Sala Privada</h1>
+          <h1 className="font-editorial text-3xl sm:text-4xl text-white mt-0.5">{NOMBRE_APP}</h1>
         </div>
 
         <div className="grid grid-cols-2 bg-zinc-950 border border-white/10 p-1 rounded-2xl mb-6" role="tablist">

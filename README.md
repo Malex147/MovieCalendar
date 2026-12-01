@@ -1,7 +1,7 @@
-# Sala Privada · Cartelera
+# Zorzine
 
 Cartelera privada para quedar con los amigos a ver películas y series: programar sesiones,
-apuntarse con un clic y recibir avisos en el móvil cuando algo cambia.
+apuntarse con un clic y recibir avisos en el móvil cuando algo cambia o cuando empieza la sesión.
 
 **Stack:** React + Vite + Tailwind · Firebase (Auth + Firestore) · TMDB · Netlify (hosting + Functions) · Web Push.
 
@@ -15,9 +15,22 @@ npm run dev
 
 | Script | Qué hace |
 |---|---|
-| `npm run dev` | Servidor de desarrollo (las notificaciones no se envían en local) |
-| `npm run build` | Compilación de producción en `dist/` |
+| `npm run dev` | Servidor de desarrollo (antes regenera los iconos; las notificaciones no se envían en local) |
+| `npm run build` | Compilación de producción en `dist/` (antes regenera los iconos) |
+| `npm run iconos` | Genera todos los iconos desde `marca/icono.png` |
 | `npm run lint` | ESLint |
+
+### Cambiar el icono o el nombre
+
+- **Icono:** sustituye `marca/icono.png` (mejor cuadrada, 1024×1024; si no lo es, se completa con
+  el color de su borde) y arranca `npm run dev` o compila. Se generan solos el icono de la app
+  (Android/PC/iPhone), el favicon y el logo de la cabecera en `public/icons/`, y los enlaces llevan
+  una versión (`?v=…`) para que el navegador no muestre los antiguos.
+- **Nombre:** `src/lib/marca.js`, más `index.html`, `public/manifest.webmanifest` y `public/sw.js`.
+  No cambies `salaprivada.local` (dominio interno de las cuentas) ni las claves `salaPrivada.*`
+  de `localStorage`: romperían el acceso y las preferencias guardadas.
+- En el móvil: Android actualiza nombre e icono solo (puede tardar un día); en iPhone hay que
+  borrar la app de la pantalla de inicio y volver a añadirla.
 
 Las variables de entorno están documentadas en [`.env.example`](.env.example). En Netlify hacen falta
 las mismas, y `VITE_*` debe ir en `SECRETS_SCAN_OMIT_KEYS`.
@@ -53,7 +66,10 @@ src/
     ├── formulario/      Popup de sesión: buscador, calendario, selector de hora
     └── ajustes/         Perfil y notificaciones
 
-netlify/functions/notificar.mjs   Envía las notificaciones push
+netlify/functions/notificar.mjs   Envía las notificaciones push (cambios en la cartelera)
+netlify/functions/recordatorios.mjs  Cada 5 min: "¡Empieza X!" a los apuntados (hora de Europe/Madrid)
+netlify/lib/push.mjs              Código común de envío push de ambas funciones
+scripts/generar-iconos.mjs        Iconos de la app desde marca/icono.png
 public/sw.js                      Service worker (instalación PWA + push)
 ```
 

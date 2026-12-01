@@ -1,4 +1,4 @@
-/* Service worker de Sala Privada: hace la app instalable y muestra las notificaciones push. */
+/* Service worker de Zorzine: hace la app instalable y muestra las notificaciones push. */
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
     datos = { body: event.data ? event.data.text() : '' };
   }
 
-  const titulo = datos.title || 'Sala Privada';
+  const titulo = datos.title || 'Zorzine';
   const opciones = {
     body: datos.body || '',
     icon: datos.icon || '/icons/icon-192.png',

@@ -44,10 +44,17 @@ export const agregarSesion = async (nuevaSesion) => {
 
 /**
  * Edita una sesión. Si cambia de fecha (`reprogramada`), vuelve a pasar sola a "vistas"
- * cuando llegue su nueva hora, aunque antes alguien la hubiera desmarcado.
+ * cuando llegue su nueva hora (aunque antes alguien la hubiera desmarcado) y el
+ * recordatorio se envía otra vez (netlify/functions/recordatorios.mjs).
  */
 export const actualizarSesion = (id, datosActualizados, { reprogramada = false } = {}) =>
-  updateDoc(refSesion(id), reprogramada ? { ...datosActualizados, vista: deleteField() } : datosActualizados);
+  updateDoc(
+    refSesion(id),
+    reprogramada
+      ? // Nueva fecha: vuelve a pasar sola a vistas y a enviar el recordatorio a su hora
+        { ...datosActualizados, vista: deleteField(), recordatorioEnviado: deleteField() }
+      : datosActualizados
+  );
 
 export const eliminarSesion = (id) => deleteDoc(refSesion(id));
 

@@ -23,6 +23,27 @@ export const separarFechaHora = (fechaHora = '') => {
 
 export const unirFechaHora = (dia, hora, minuto) => `${dia}T${hora}:${minuto}`;
 
+/**
+ * Un instante como "YYYY-MM-DDTHH:mm" en una zona horaria concreta. Lo usa el servidor
+ * (que va en UTC) para compararlo con las fechas de las sesiones, guardadas en hora local.
+ */
+export const fechaHoraEnZona = (fecha, zona) => {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: zona,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    })
+      .formatToParts(fecha)
+      .map((p) => [p.type, p.value])
+  );
+  return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}`;
+};
+
 /** Momento actual en el formato de las sesiones: "YYYY-MM-DDTHH:mm" (hora local). */
 export const ahoraFechaHora = () => {
   const ahora = new Date();
