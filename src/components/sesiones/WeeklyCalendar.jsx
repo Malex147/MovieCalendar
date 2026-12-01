@@ -6,9 +6,14 @@ import { aDiaISO, hoyISO, lunesDeSemana, sumarDias } from '../../lib/fechas';
 const DIAS_POR_SEMANA = 7;
 const BOTON_NAVEGACION = 'bg-white/5 hover:bg-white/10 rounded-xl transition cursor-pointer';
 
-/** Parrilla semanal: 7 columnas en PC, lista de días en móvil. */
-export default function WeeklyCalendar({ sesiones, ...propsTarjeta }) {
+/**
+ * Parrilla semanal: 7 columnas en PC, lista de días en móvil.
+ * Las sesiones ya vistas siguen en su día, atenuadas y sin acciones.
+ */
+export default function WeeklyCalendar({ sesiones, vistas = [], ...propsTarjeta }) {
   const [lunes, setLunes] = useState(() => lunesDeSemana(new Date()));
+  const idsVistas = new Set(vistas.map((s) => s.id));
+  const todas = [...sesiones, ...vistas].sort((a, b) => a.fechaHora.localeCompare(b.fechaHora));
 
   const dias = Array.from({ length: DIAS_POR_SEMANA }, (_, i) => sumarDias(lunes, i));
   const hoy = hoyISO();
@@ -55,7 +60,8 @@ export default function WeeklyCalendar({ sesiones, ...propsTarjeta }) {
               key={diaISO}
               dia={dia}
               esHoy={diaISO === hoy}
-              sesiones={sesiones.filter((s) => s.fechaHora.startsWith(diaISO))}
+              sesiones={todas.filter((s) => s.fechaHora.startsWith(diaISO))}
+              idsVistas={idsVistas}
               propsTarjeta={propsTarjeta}
             />
           );
@@ -65,7 +71,7 @@ export default function WeeklyCalendar({ sesiones, ...propsTarjeta }) {
   );
 }
 
-function ColumnaDia({ dia, esHoy, sesiones, propsTarjeta }) {
+function ColumnaDia({ dia, esHoy, sesiones, idsVistas, propsTarjeta }) {
   return (
     <div
       className={`rounded-3xl p-3 border transition flex flex-col min-h-[100px] md:min-h-[340px] ${
@@ -95,7 +101,9 @@ function ColumnaDia({ dia, esHoy, sesiones, propsTarjeta }) {
             </span>
           </div>
         ) : (
-          sesiones.map((sesion) => <TarjetaSesionSemana key={sesion.id} sesion={sesion} {...propsTarjeta} />)
+          sesiones.map((sesion) => (
+            <TarjetaSesionSemana key={sesion.id} sesion={sesion} vista={idsVistas.has(sesion.id)} {...propsTarjeta} />
+          ))
         )}
       </div>
     </div>

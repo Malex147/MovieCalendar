@@ -1,7 +1,7 @@
 // Inicialización de Firebase. Solo crea y exporta las instancias compartidas;
 // la lógica de cada dominio vive en auth.js, sesiones.js y notificaciones.js.
 import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
@@ -15,5 +15,11 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app);
+// Caché en el navegador (IndexedDB): la app arranca con los últimos datos al instante,
+// funciona sin conexión y, si se reabre poco después, Firestore no vuelve a cobrar las
+// lecturas. Compartida entre pestañas. Si el navegador no la permite (p. ej. algunos
+// modos privados), Firestore sigue funcionando solo en memoria.
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
 export const auth = getAuth(app);

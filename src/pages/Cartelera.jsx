@@ -57,7 +57,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const cartelera = useColeccionEnVivo(suscribirACartelera);
   const porVer = useColeccionEnVivo(suscribirAPorVer);
   // Las sesiones vistas (marcadas a mano o a las que ya les llegó su hora) salen de la
-  // cartelera y la parrilla y pasan al historial. Las vencidas además se guardan como vistas.
+  // cartelera y pasan al historial; en la parrilla siguen apareciendo, en modo solo lectura. Las vencidas además se guardan como vistas.
   const ahora = useAhora();
   const sesiones = cartelera.datos.filter((s) => !estaVista(s, ahora));
   const vistas = cartelera.datos.filter((s) => estaVista(s, ahora));
@@ -174,7 +174,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
     calendario: {
       fuente: cartelera,
       cargando: 'Abriendo taquilla...',
-      pintar: () => <WeeklyCalendar sesiones={sesiones} {...propsSesion} />
+      pintar: () => <WeeklyCalendar sesiones={sesiones} vistas={vistas} {...propsSesion} />
     },
     porVer: {
       fuente: fuentePorVer,

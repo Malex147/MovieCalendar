@@ -9,7 +9,7 @@ const ESTILOS = {
 };
 
 const texto = ({ estado, elemento }, compacto) => {
-  if (estado === 'programada') return compacto ? 'Programada' : `Programada · ${formatearDiaYHora(elemento.fechaHora)}`;
+  if (estado === 'programada') return 'Programada';
   if (estado === 'porVer') return 'En Por ver';
   return compacto ? 'Vista' : `Vista el ${formatearDia(elemento.fechaHora)}`;
 };
@@ -25,10 +25,21 @@ export default function EstadoTitulo({ estado, onAnadir, compacto = false }) {
 
   if (estado) {
     const { Icono, clase } = ESTILOS[estado.estado];
-    return (
+    const etiqueta = (
       <span className={`inline-flex items-center gap-1 rounded-full border font-mono-ticket ${tamano} ${clase}`}>
         <Icono weight="bold" className="w-3 h-3 shrink-0" />
         <span className="truncate">{texto(estado, compacto)}</span>
+      </span>
+    );
+    if (estado.estado !== 'programada' || compacto) return etiqueta;
+
+    // La fecha va en su propia línea, bajo la etiqueta, para que no se corte en móvil.
+    return (
+      <span className="inline-flex flex-col items-start gap-1">
+        {etiqueta}
+        <span className="font-mono-ticket text-xs text-emerald-200/80 leading-tight">
+          {formatearDiaYHora(estado.elemento.fechaHora)}
+        </span>
       </span>
     );
   }

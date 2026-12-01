@@ -1,14 +1,18 @@
 import { motion } from 'framer-motion';
-import { Clock, UsersThree } from '@phosphor-icons/react';
+import { Clock, Eye, UsersThree } from '@phosphor-icons/react';
 import BotonAsistencia from './BotonAsistencia';
 import AccionesSesion from './AccionesSesion';
 import BotonDetalles from '../detalles/BotonDetalles';
 import { estaApuntado } from '../../lib/nombres';
 import { formatearHora } from '../../lib/fechas';
 
-/** Sesión dentro de la parrilla semanal: tarjeta horizontal en móvil, póster vertical en PC. */
+/**
+ * Sesión dentro de la parrilla semanal: tarjeta horizontal en móvil, póster vertical en PC.
+ * Si ya está `vista`, se muestra atenuada y sin acciones (se gestiona desde "Ya vistas").
+ */
 export default function TarjetaSesionSemana({
   sesion,
+  vista = false,
   usuarioActual,
   onToggleAsistencia,
   onEditar,
@@ -24,7 +28,9 @@ export default function TarjetaSesionSemana({
   return (
     <motion.div
       layout
-      className="group relative rounded-2xl overflow-hidden bg-zinc-950 border border-white/10 shadow-lg"
+      className={`group relative rounded-2xl overflow-hidden bg-zinc-950 border border-white/10 shadow-lg ${
+        vista ? 'opacity-60 hover:opacity-90 transition-opacity' : ''
+      }`}
     >
       {/* Móvil (< md) */}
       <div className="flex md:hidden items-center gap-3 p-2.5">
@@ -42,13 +48,17 @@ export default function TarjetaSesionSemana({
               <Clock weight="fill" className="w-3 h-3" />
               {hora}
             </span>
-            <AccionesSesion
-              sesion={sesion}
-              onMarcarVista={onMarcarVista}
-              onEditar={onEditar}
-              onEliminar={onEliminar}
-              variante="compacto"
-            />
+            {vista ? (
+              <EtiquetaVista />
+            ) : (
+              <AccionesSesion
+                sesion={sesion}
+                onMarcarVista={onMarcarVista}
+                onEditar={onEditar}
+                onEliminar={onEliminar}
+                variante="compacto"
+              />
+            )}
           </div>
 
           <p className="text-sm font-bold text-white truncate mt-1.5">
@@ -62,7 +72,7 @@ export default function TarjetaSesionSemana({
               <UsersThree weight="fill" className="w-3.5 h-3.5 text-emerald-400" />
               {asistentes.length} {asistentes.length === 1 ? 'persona' : 'personas'}
             </span>
-            <BotonAsistencia apuntado={apuntado} onClick={alternar} variante="compacto" />
+            {!vista && <BotonAsistencia apuntado={apuntado} onClick={alternar} variante="compacto" />}
           </div>
         </div>
       </div>
@@ -84,14 +94,18 @@ export default function TarjetaSesionSemana({
           {hora}
         </span>
 
-        <AccionesSesion
-          sesion={sesion}
-          onMarcarVista={onMarcarVista}
-          onEditar={onEditar}
-          onEliminar={onEliminar}
-          variante="superpuesto"
-          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition"
-        />
+        {vista ? (
+          <EtiquetaVista className="absolute top-2 right-2" />
+        ) : (
+          <AccionesSesion
+            sesion={sesion}
+            onMarcarVista={onMarcarVista}
+            onEditar={onEditar}
+            onEliminar={onEliminar}
+            variante="superpuesto"
+            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition"
+          />
+        )}
 
         {/* El texto deja pasar el clic al póster; solo la fila de botones lo captura */}
         <div className="absolute bottom-2 left-2.5 right-2.5 pointer-events-none">
@@ -105,10 +119,21 @@ export default function TarjetaSesionSemana({
               <UsersThree weight="fill" className="w-3 h-3 text-emerald-400" />
               {asistentes.length}
             </span>
-            <BotonAsistencia apuntado={apuntado} onClick={alternar} variante="mini" />
+            {!vista && <BotonAsistencia apuntado={apuntado} onClick={alternar} variante="mini" />}
           </div>
         </div>
       </div>
     </motion.div>
+  );
+}
+
+function EtiquetaVista({ className = '' }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 font-mono-ticket text-[10px] font-bold bg-black/75 text-zinc-300 px-2 py-0.5 rounded-full border border-white/15 ${className}`}
+    >
+      <Eye weight="bold" className="w-3 h-3" />
+      Vista
+    </span>
   );
 }
