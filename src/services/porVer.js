@@ -67,6 +67,9 @@ export const agregarAPorVer = async ({ tmdbId, titulo, tipo, anio, poster }, not
 
 export const quitarDePorVer = (id) => deleteDoc(refPendiente(id));
 
+/** Devuelve a la lista un título tal como estaba (p. ej. al cancelar su votación de fecha). */
+export const restaurarEnPorVer = ({ id, ...pendiente }) => setDoc(refPendiente(id), pendiente);
+
 /** Mueve un título a otra carpeta (null = sin carpeta), al final de esta. */
 export const moverACarpeta = (id, carpetaId) =>
   updateDoc(refPendiente(id), { carpetaId: carpetaId ?? null, orden: Date.now() });

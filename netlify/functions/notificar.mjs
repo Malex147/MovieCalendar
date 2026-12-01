@@ -4,6 +4,7 @@
 //   { tipo: 'nueva', sesionId }                       → avisa a todos menos a quien la crea
 //   { tipo: 'cambio', sesionId, cambios: string[] }   → avisa a los apuntados menos a quien edita
 //   { tipo: 'eliminada', sesion: { titulo, fechaHora, asistentes } } → avisa a los apuntados
+//   { tipo: 'votacion', votacionId }                   → avisa a todos de que voten la fecha
 //
 // Variables de entorno (Netlify → Environment variables):
 //   VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, FIREBASE_SERVICE_ACCOUNT (JSON de la cuenta de servicio)
@@ -17,7 +18,8 @@ import { getFirestore } from 'firebase-admin/firestore';
 import * as webpush from 'web-push';
 import { COLECCIONES } from '../../src/lib/colecciones.js';
 import { normalizarNombre } from '../../src/lib/nombres.js';
-import { formatearDia, formatearHora } from '../../src/lib/fechas.js';
+import { formatearDia, formatearDiaYHora, formatearHora } from '../../src/lib/fechas.js';
+import { opcionesOrdenadas } from '../../src/lib/votaciones.js';
 import { etiquetaEpisodios } from '../../src/lib/series.js';
 
 const VARIABLES_NECESARIAS = [
@@ -161,6 +163,25 @@ const CONSTRUCTORES = {
         body: `${autor} ha anulado la sesión del ${cuando(fechaHora)}.`
       },
       destinatarios: await uidsDeAsistentes(db, asistentes)
+    };
+  },
+
+  votacion: async (db, evento, autor) => {
+    const snap = await db.collection(COLECCIONES.VOTACIONES).doc(String(evento.votacionId || '')).get();
+    if (!snap.exists) throw new ErrorHttp(404, 'Votación no encontrada');
+    const votacion = snap.data();
+    const opciones = opcionesOrdenadas(votacion);
+    return {
+      mensaje: {
+        title: `🗳️ ¿Cuándo vemos ${votacion.datos.titulo}?`,
+        body: `${votacion.autor || autor} propone ${opciones.length} fechas (${opciones
+          .slice(0, 3)
+          .map((o) => formatearDiaYHora(o.fechaHora))
+          .join(' · ')}${opciones.length > 3 ? '...' : ''}). Vota las que te vengan bien.`,
+        icon: votacion.datos.poster,
+        tag: `votacion-${snap.id}`
+      },
+      destinatarios: TODOS
     };
   }
 };

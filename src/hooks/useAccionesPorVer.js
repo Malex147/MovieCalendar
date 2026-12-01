@@ -18,11 +18,14 @@ import { buscarDuplicado, mensajeDuplicado } from '../lib/titulos';
 
 /**
  * Acciones sobre la lista "Por ver" y sus carpetas, en nombre del usuario conectado.
- * `sesionesActivas`: sesiones aún no vistas, para no añadir algo que ya está programado.
+ * `sesionesActivas` y `votaciones`: para no añadir algo que ya está programado o votándose.
  */
-export function useAccionesPorVer(usuario, { pendientes = [], carpetas = [], sesionesActivas = [] } = {}) {
+export function useAccionesPorVer(
+  usuario,
+  { pendientes = [], carpetas = [], sesionesActivas = [], votaciones = [] } = {}
+) {
   const agregar = async (titulo, nota = '', carpetaId = null) => {
-    const duplicado = buscarDuplicado(titulo, { sesiones: sesionesActivas, pendientes });
+    const duplicado = buscarDuplicado(titulo, { sesiones: sesionesActivas, pendientes, votaciones });
     if (duplicado) throw new Error(mensajeDuplicado(titulo, duplicado));
     await agregarAPorVer(titulo, nota.trim(), usuario.nombre, carpetaId);
   };

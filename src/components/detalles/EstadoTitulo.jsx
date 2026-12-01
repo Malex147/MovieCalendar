@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { BookmarkSimple, CalendarCheck, Eye, Plus, SpinnerGap } from '@phosphor-icons/react';
+import { BookmarkSimple, CalendarCheck, Eye, Plus, SpinnerGap, CheckSquareOffset } from '@phosphor-icons/react';
 import { formatearDia, formatearDiaYHora } from '../../lib/fechas';
 
 const ESTILOS = {
   programada: { Icono: CalendarCheck, clase: 'bg-emerald-400/15 border-emerald-400/30 text-emerald-200' },
+  votacion: { Icono: CheckSquareOffset, clase: 'bg-sky-400/15 border-sky-400/30 text-sky-200' },
   porVer: { Icono: BookmarkSimple, clase: 'bg-amber-400/15 border-amber-400/30 text-amber-200' },
   vista: { Icono: Eye, clase: 'bg-white/5 border-white/15 text-zinc-300' }
 };
 
 const texto = ({ estado, elemento }, compacto) => {
   if (estado === 'programada') return 'Programada';
+  if (estado === 'votacion') return 'Votando fecha';
   if (estado === 'porVer') return 'En Por ver';
   return compacto ? 'Vista' : `Vista el ${formatearDia(elemento.fechaHora)}`;
 };

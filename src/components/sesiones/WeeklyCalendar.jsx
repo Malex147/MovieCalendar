@@ -49,7 +49,7 @@ export default function WeeklyCalendar({ sesiones, vistas = [], ...propsTarjeta 
           </button>
         </div>
 
-        <h2 className="font-editorial text-xl sm:text-3xl text-white capitalize">{rango}</h2>
+        <h2 className="font-editorial text-xl sm:text-3xl text-white">{rango}</h2>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-7 gap-3">

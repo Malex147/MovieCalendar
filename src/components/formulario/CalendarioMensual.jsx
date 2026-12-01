@@ -18,7 +18,7 @@ export default function CalendarioMensual({ valor, onElegir }) {
         <button type="button" onClick={() => cambiarMes(-1)} aria-label="Mes anterior" className={BOTON_MES}>
           <CaretLeft weight="bold" className="w-4 h-4" />
         </button>
-        <span className="font-editorial text-xl text-white capitalize">
+        <span className="inline-block font-editorial text-xl text-white first-letter:uppercase">
           {mes.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
         </span>
         <button type="button" onClick={() => cambiarMes(1)} aria-label="Mes siguiente" className={BOTON_MES}>

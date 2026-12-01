@@ -12,6 +12,8 @@ import ListaVistas from '../components/vistas/ListaVistas';
 import DetallesModal from '../components/detalles/DetallesModal';
 import PanelEstadisticas from '../components/estadisticas/PanelEstadisticas';
 import PaginaPerfil from '../components/perfil/PaginaPerfil';
+import TarjetaVotacion from '../components/votaciones/TarjetaVotacion';
+import ModalNuevaOpcion from '../components/votaciones/ModalNuevaOpcion';
 import { formatearDia } from '../lib/fechas';
 import AddModal from '../components/formulario/AddModal';
 import SettingsModal from '../components/ajustes/SettingsModal';
@@ -25,6 +27,8 @@ import { useColeccionEnVivo } from '../hooks/useColeccionEnVivo';
 import { useAccionesCartelera } from '../hooks/useAccionesCartelera';
 import { useAccionesPorVer } from '../hooks/useAccionesPorVer';
 import { useAccionesSeries } from '../hooks/useAccionesSeries';
+import { useAccionesVotaciones } from '../hooks/useAccionesVotaciones';
+import { suscribirAVotaciones } from '../services/votaciones';
 import { seriesEnCurso } from '../lib/series';
 import { useUltimoValor } from '../hooks/useUltimoValor';
 import { useAhora } from '../hooks/useAhora';
@@ -79,19 +83,28 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const accionesSeries = useAccionesSeries(usuario, series.datos);
   const enCurso = seriesEnCurso({ activas: sesiones, vistas }, series.datos);
   const errorSeries = series.error && `No se pudo leer el seguimiento de series: ${series.error}`;
+  // Votaciones de fecha abiertas (sesiones propuestas con varias fechas posibles)
+  const votaciones = useColeccionEnVivo(suscribirAVotaciones);
   const accionesSesion = useAccionesCartelera(usuario, cartelera.datos, {
     activas: sesiones,
-    pendientes: porVer.datos
+    pendientes: porVer.datos,
+    votaciones: votaciones.datos
   });
   const accionesPorVer = useAccionesPorVer(usuario, {
     pendientes: porVer.datos,
     carpetas: carpetas.datos,
-    sesionesActivas: sesiones
+    sesionesActivas: sesiones,
+    votaciones: votaciones.datos
   });
+  const accionesVotaciones = useAccionesVotaciones(
+    usuario,
+    { votaciones: votaciones.datos, activas: sesiones, pendientes: porVer.datos },
+    accionesSesion.crear
+  );
 
   /** Para el buscador: dónde está ya un título, ignorando lo que se está editando/programando. */
   const ubicacionDe = (excluir) => (titulo) =>
-    buscarDuplicado(titulo, { sesiones, pendientes: porVer.datos }, excluir);
+    buscarDuplicado(titulo, { sesiones, pendientes: porVer.datos, votaciones: votaciones.datos }, excluir);
   // "Por ver" necesita los títulos y sus carpetas
   const fuentePorVer = {
     cargando: porVer.cargando || carpetas.cargando,
@@ -111,6 +124,9 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const [vistaABorrar, setVistaABorrar] = useState(null);
   const [ajustesAbierto, setAjustesAbierto] = useState(false); // popup de cambiar nombre
   const [detalle, setDetalle] = useState(null); // título cuya ficha está abierta
+  const [votacionNuevaOpcion, setVotacionNuevaOpcion] = useState(null);
+  // Se guarda con título y póster a la vista, como espera la confirmación
+  const [votacionACancelar, setVotacionACancelar] = useState(null);
 
   // Asegura que este dispositivo recibe los avisos de la cuenta conectada (si ya dio permiso)
   useEffect(() => {
@@ -145,6 +161,23 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
     }
   };
 
+  // Votar fecha en lugar de fijarla; si viene de "Por ver", sale de la lista hasta que se decida
+  const proponerVotacion = (datos, fechas) =>
+    accionesVotaciones.proponer(datos, fechas, { pendiente: formulario?.pendiente });
+
+  const pedirCancelarVotacion = (votacion) =>
+    setVotacionACancelar({
+      id: votacion.id,
+      titulo: votacion.datos.titulo,
+      poster: votacion.datos.poster,
+      desdePorVer: Boolean(votacion.desdePorVer)
+    });
+
+  const cancelarVotacion = (id) => {
+    const votacion = votaciones.datos.find((v) => v.id === id);
+    return votacion ? accionesVotaciones.cancelar(votacion) : Promise.resolve();
+  };
+
   const sesionEditada = formularioVisible?.sesion;
   const pendienteAProgramar = formularioVisible?.pendiente;
   const serieAProgramar = formularioVisible?.serie;
@@ -173,10 +206,10 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   // Qué datos necesita cada vista y cómo se pinta
   const CONTENIDO = {
     lista: {
-      fuente: cartelera,
+      fuente: { cargando: cartelera.cargando, error: cartelera.error },
       cargando: 'Abriendo taquilla...',
       pintar: () =>
-        sesiones.length === 0 ? (
+        sesiones.length === 0 && votaciones.datos.length === 0 ? (
           <EstadoVacio
             icono={Popcorn}
             titulo="La sala está vacía"
@@ -185,12 +218,42 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
             onAccion={abrirParaCrear}
           />
         ) : (
-          <div className="space-y-5">
-            <AnimatePresence mode="popLayout">
-              {sesiones.map((sesion, idx) => (
-                <SessionCard key={sesion.id} sesion={sesion} index={idx} {...propsSesion} />
-              ))}
-            </AnimatePresence>
+          <div className="space-y-8">
+            {votaciones.datos.length > 0 && (
+              <section className="space-y-4">
+                <h2 className="font-mono-ticket text-xs uppercase tracking-[0.2em] text-sky-300">
+                  Votando fecha · {votaciones.datos.length}
+                </h2>
+                <AnimatePresence mode="popLayout">
+                  {[...votaciones.datos]
+                    .sort((a, b) => (a.creadoEn?.toMillis?.() ?? Infinity) - (b.creadoEn?.toMillis?.() ?? Infinity))
+                    .map((votacion) => (
+                      <TarjetaVotacion
+                        key={votacion.id}
+                        votacion={votacion}
+                        usuarioActual={usuario.nombre}
+                        ahora={ahora}
+                        esAutor={accionesVotaciones.esAutor(votacion)}
+                        acciones={accionesVotaciones}
+                        onAnadirOpcion={setVotacionNuevaOpcion}
+                        onCancelar={pedirCancelarVotacion}
+                        onVerDetalles={setDetalle}
+                      />
+                    ))}
+                </AnimatePresence>
+              </section>
+            )}
+            {votaciones.error && <MensajeError>No se pudieron leer las votaciones: {votaciones.error}</MensajeError>}
+
+            {sesiones.length > 0 && (
+              <div className="space-y-5">
+                <AnimatePresence mode="popLayout">
+                  {sesiones.map((sesion, idx) => (
+                    <SessionCard key={sesion.id} sesion={sesion} index={idx} {...propsSesion} />
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         )
     },
@@ -296,6 +359,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         anfitrion={sesionEditada ? sesionEditada.autor || sesionEditada.creadoPor : usuario.nombre}
         onCerrar={() => setFormulario(null)}
         onCrear={crearSesion}
+        onProponer={proponerVotacion}
         onActualizar={accionesSesion.actualizar}
         ubicacionDe={ubicacionDe({ sesionId: sesionEditada?.id, pendienteId: pendienteAProgramar?.id })}
         historial={{ activas: sesiones, vistas }}
@@ -331,6 +395,28 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         detalle={(s) => `Vista el ${formatearDia(s.fechaHora)}`}
       />
 
+      <ModalNuevaOpcion
+        votacion={votacionNuevaOpcion}
+        onCerrar={() => setVotacionNuevaOpcion(null)}
+        onAnadir={accionesVotaciones.nuevaOpcion}
+      />
+
+      <ModalConfirmacion
+        elemento={votacionACancelar}
+        onCerrar={() => setVotacionACancelar(null)}
+        onConfirmar={cancelarVotacion}
+        textos={{
+          titulo: '¿Cancelar la votación?',
+          subtitulo: votacionACancelar?.desdePorVer
+            ? 'Se borrarán los votos y el título volverá a «Por ver».'
+            : 'Se borrarán las fechas propuestas y los votos.',
+          cancelar: 'Mantener',
+          confirmar: 'Sí, cancelar',
+          procesando: 'Cancelando...',
+          error: 'No se pudo cancelar la votación. Inténtalo de nuevo.'
+        }}
+      />
+
       <SettingsModal
         abierto={ajustesAbierto}
         onCerrar={() => setAjustesAbierto(false)}
@@ -342,7 +428,9 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         titulo={detalle}
         onCerrar={() => setDetalle(null)}
         onVerDetalles={setDetalle}
-        estadoDe={(t) => estadoDeTitulo(t, { activas: sesiones, pendientes: porVer.datos, vistas })}
+        estadoDe={(t) =>
+          estadoDeTitulo(t, { activas: sesiones, pendientes: porVer.datos, vistas, votaciones: votaciones.datos })
+        }
         onAnadirPorVer={(t, carpetaId) =>
           accionesPorVer.agregar(
             { tmdbId: t.tmdbId, titulo: t.titulo, tipo: t.tipo, anio: t.anio, poster: t.poster },

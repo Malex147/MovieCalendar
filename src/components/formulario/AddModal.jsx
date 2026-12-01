@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { CalendarBlank, Clock, UserCircle, Sparkle } from '@phosphor-icons/react';
+import {
+  CalendarBlank,
+  CalendarCheck,
+  CheckSquareOffset,
+  Clock,
+  Plus,
+  Sparkle,
+  UserCircle,
+  X
+} from '@phosphor-icons/react';
 import Modal, { BotonCerrar } from '../ui/Modal';
 import MensajeError from '../ui/MensajeError';
-import { BOTON_PRINCIPAL } from '../ui/estilos';
+import { BOTON_PRINCIPAL, opcionSegmentada } from '../ui/estilos';
+import { MIN_OPCIONES } from '../../lib/votaciones';
 import BuscadorTitulos from './BuscadorTitulos';
 import CalendarioMensual from './CalendarioMensual';
 import SelectorHora from './SelectorHora';
@@ -10,7 +20,14 @@ import { BotonDesplegable, PanelDesplegable } from './CampoDesplegable';
 import SelectorEpisodios from './SelectorEpisodios';
 import { useInfoSerie } from '../../hooks/useInfoSerie';
 import { episodioMasAvanzado, episodioSiguiente, tieneEpisodios } from '../../lib/series';
-import { formatearDia, hoyISO, separarFechaHora, unirFechaHora } from '../../lib/fechas';
+import {
+  ahoraFechaHora,
+  formatearDia,
+  formatearDiaYHora,
+  hoyISO,
+  separarFechaHora,
+  unirFechaHora
+} from '../../lib/fechas';
 
 const HORA_POR_DEFECTO = { hora: '22', minuto: '00' };
 const ETIQUETA_SECCION = 'block font-mono-ticket text-[11px] uppercase tracking-wider text-zinc-400 mb-2';
@@ -21,11 +38,13 @@ const ETIQUETA_CON_ICONO =
  * Popup para crear o editar una sesión.
  * `plantilla` ({ titulo, nota }) rellena una sesión nueva, p. ej. al programar desde "Por ver".
  * `historial` ({ activas, vistas }): sesiones del grupo, para proponer los siguientes episodios de una serie.
+ * Al crear se puede fijar la fecha o proponer varias para votarlas (`onProponer(datos, fechas)`).
  */
 export default function AddModal({
   abierto,
   onCerrar,
   onCrear,
+  onProponer,
   onActualizar,
   sesionAEditar,
   plantilla,
@@ -48,6 +67,7 @@ export default function AddModal({
         anfitrion={anfitrion}
         onCerrar={onCerrar}
         onCrear={onCrear}
+        onProponer={onProponer}
         onActualizar={onActualizar}
       />
     </Modal>
@@ -100,10 +120,15 @@ function FormularioSesion({
   historial = { activas: [], vistas: [] },
   onCerrar,
   onCrear,
+  onProponer,
   onActualizar
 }) {
   const esEdicion = Boolean(sesionAEditar);
   const [form, setForm] = useState(() => estadoInicial(sesionAEditar, plantilla));
+  // Fecha fija o votación de fecha (solo al crear). En votación se acumulan opciones.
+  const [modoFecha, setModoFecha] = useState('fija'); // 'fija' | 'votacion'
+  const [opciones, setOpciones] = useState([]); // "YYYY-MM-DDTHH:mm"
+  const votando = !esEdicion && modoFecha === 'votacion';
   // Si el título ya viene elegido (desde "Por ver"), se abre directamente el calendario
   const [panelAbierto, setPanelAbierto] = useState(plantilla ? 'calendario' : null); // null | 'calendario' | 'reloj'
   const [guardando, setGuardando] = useState(false);
@@ -121,7 +146,17 @@ function FormularioSesion({
   const episodios = esSerie ? (form.episodios === undefined ? sugeridos : form.episodios) : null;
 
   const horaTexto = `${form.hora}:${form.minuto}`;
-  const puedeGuardar = Boolean(form.titulo && form.dia) && !guardando;
+  const fechaElegida = unirFechaHora(form.dia, form.hora, form.minuto);
+  const puedeGuardar =
+    Boolean(form.titulo && form.dia) && !guardando && (!votando || opciones.length >= MIN_OPCIONES);
+
+  const anadirOpcion = () => {
+    setError('');
+    if (fechaElegida <= ahoraFechaHora()) return setError('Esa fecha ya ha pasado: elige otra.');
+    if (opciones.includes(fechaElegida)) return setError('Esa opción ya está en la lista.');
+    setOpciones((actuales) => [...actuales, fechaElegida].sort());
+    setPanelAbierto('calendario'); // listo para elegir la siguiente
+  };
 
   const guardar = async (e) => {
     e.preventDefault();
@@ -136,7 +171,7 @@ function FormularioSesion({
       tipo,
       anio,
       poster,
-      fechaHora: unirFechaHora(form.dia, form.hora, form.minuto),
+      ...(!votando && { fechaHora: fechaElegida }),
       nota: form.nota.trim(),
       // Solo se escriben en series (o si la sesión ya los tenía, para poder quitarlos)
       ...((esSerie || tieneEpisodios(sesionAEditar)) && {
@@ -148,18 +183,24 @@ function FormularioSesion({
 
     try {
       if (esEdicion) await onActualizar(sesionAEditar.id, datos);
+      else if (votando) await onProponer(datos, opciones);
       else await onCrear(datos);
       onCerrar();
     } catch (err) {
       console.error('Error al guardar la sesión:', err);
-      setError('No se pudieron guardar los cambios. Revisa tu conexión e inténtalo de nuevo.');
+      // Los errores de las reglas (duplicados, fechas...) ya traen un mensaje para el usuario
+      setError(err.message || 'No se pudieron guardar los cambios. Revisa tu conexión e inténtalo de nuevo.');
       setGuardando(false);
     }
   };
 
   const textoBoton = guardando
     ? 'Guardando...'
-    : `${esEdicion ? 'Guardar cambios' : 'Confirmar pase'} · ${horaTexto}`;
+    : votando
+      ? opciones.length >= MIN_OPCIONES
+        ? `Proponer ${opciones.length} fechas para votar`
+        : `Añade al menos ${MIN_OPCIONES} fechas`
+      : `${esEdicion ? 'Guardar cambios' : 'Confirmar pase'} · ${horaTexto}`;
 
   return (
     <>
@@ -203,9 +244,42 @@ function FormularioSesion({
           </div>
         )}
 
-        {/* 2. Fecha y hora */}
+        {/* 2. Fecha y hora (o varias, para votarlas) */}
         <div>
-          <span className={ETIQUETA_SECCION}>02. Fecha y Hora de inicio</span>
+          <span className={ETIQUETA_SECCION}>
+            {votando ? '02. Fechas para votar' : '02. Fecha y Hora de inicio'}
+          </span>
+
+          {!esEdicion && (
+            <div className="grid grid-cols-2 bg-zinc-950 border border-white/10 p-1 rounded-2xl mb-3" role="tablist">
+              {[
+                { id: 'fija', texto: 'Fecha fija', Icono: CalendarCheck },
+                { id: 'votacion', texto: 'Votar fecha', Icono: CheckSquareOffset }
+              ].map(({ id, texto, Icono }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={modoFecha === id}
+                  onClick={() => {
+                    setModoFecha(id);
+                    setError('');
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded-xl ${opcionSegmentada(modoFecha === id)}`}
+                >
+                  <Icono weight="bold" className="w-3.5 h-3.5" />
+                  {texto}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {votando && (
+            <p className="text-xs text-zinc-400 mb-3">
+              Elige día y hora y pulsa «Añadir opción» tantas veces como quieras. El grupo votará las que le vengan
+              bien y tú fijarás la fecha cuando quieras.
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <BotonDesplegable
@@ -215,7 +289,7 @@ function FormularioSesion({
               etiqueta="Día"
               colores={{ activo: 'bg-rose-500/15 border-rose-500 text-white', icono: 'text-rose-400' }}
             >
-              <span className="block text-xs sm:text-sm font-semibold capitalize truncate">
+              <span className="block text-xs sm:text-sm font-semibold first-letter:uppercase truncate">
                 {formatearDia(form.dia, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
               </span>
             </BotonDesplegable>
@@ -251,6 +325,40 @@ function FormularioSesion({
               onListo={() => setPanelAbierto(null)}
             />
           </PanelDesplegable>
+
+          {votando && (
+            <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                onClick={anadirOpcion}
+                className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-dashed border-sky-400/50 bg-sky-400/5 hover:bg-sky-400/10 text-sky-200 text-xs font-semibold transition cursor-pointer"
+              >
+                <Plus weight="bold" className="w-3.5 h-3.5" />
+                Añadir opción · <span className="inline-block first-letter:uppercase">{formatearDiaYHora(fechaElegida)}</span>
+              </button>
+
+              {opciones.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5 list-none">
+                  {opciones.map((fechaHora) => (
+                    <li
+                      key={fechaHora}
+                      className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-sky-400/15 border border-sky-400/30 text-sky-100 text-xs"
+                    >
+                      <span className="inline-block first-letter:uppercase">{formatearDiaYHora(fechaHora)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setOpciones((actuales) => actuales.filter((o) => o !== fechaHora))}
+                        aria-label={`Quitar la opción ${formatearDiaYHora(fechaHora)}`}
+                        className="p-0.5 rounded-full hover:bg-white/10 cursor-pointer"
+                      >
+                        <X weight="bold" className="w-3 h-3" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 3. Anfitrión y nota */}

@@ -21,25 +21,32 @@ import { buscarDuplicado, mensajeDuplicado } from '../lib/titulos';
  * y que un mismo título no esté programado dos veces ni a la vez en "Por ver".
  *
  * `sesiones`: todas (para buscar por id). `activas`: las aún no vistas. `pendientes`: "Por ver".
+ * `votaciones`: votaciones de fecha abiertas.
  */
-export function useAccionesCartelera(usuario, sesiones, { activas = [], pendientes = [] } = {}) {
+export function useAccionesCartelera(usuario, sesiones, { activas = [], pendientes = [], votaciones = [] } = {}) {
   const buscarSesion = (id) => sesiones.find((s) => s.id === id);
 
   const comprobarDuplicado = (titulo, excluir) => {
-    const duplicado = buscarDuplicado(titulo, { sesiones: activas, pendientes }, excluir);
+    const duplicado = buscarDuplicado(titulo, { sesiones: activas, pendientes, votaciones }, excluir);
     if (duplicado) throw new Error(mensajeDuplicado(titulo, duplicado));
   };
 
   /**
    * `datos`: lo que rellena el formulario (título, fecha, nota...).
-   * `desdePendienteId`: al programar desde "Por ver", ese título no cuenta como repetido.
+   * `desdePendienteId` / `desdeVotacionId`: al programar desde "Por ver" o fijar una votación,
+   * ese título no cuenta como repetido.
+   * `autor` y `asistentes`: por defecto, quien la crea (al fijar una votación: quien la
+   * propuso y los que votaron esa fecha).
    */
-  const crear = async (datos, { desdePendienteId } = {}) => {
-    comprobarDuplicado(datos, { pendienteId: desdePendienteId });
+  const crear = async (
+    datos,
+    { desdePendienteId, desdeVotacionId, autor = usuario.nombre, asistentes = [usuario.nombre] } = {}
+  ) => {
+    comprobarDuplicado(datos, { pendienteId: desdePendienteId, votacionId: desdeVotacionId });
     const sesionId = await agregarSesion({
       ...datos,
-      autor: usuario.nombre, // quien propone es el anfitrión...
-      asistentes: [usuario.nombre], // ...y queda apuntado automáticamente
+      autor, // quien propone es el anfitrión...
+      asistentes: [...new Set([autor, ...asistentes])], // ...y queda apuntado automáticamente
       creadoPor: usuario.nombre
     });
     avisarCambioCartelera({ tipo: 'nueva', sesionId });

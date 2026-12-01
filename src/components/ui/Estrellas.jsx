@@ -27,11 +27,23 @@ export function Estrellas({ nota, className = 'w-3 h-3' }) {
  * Selector de 0 a 5 estrellas en medias. Cada estrella tiene dos zonas: la mitad izquierda
  * pone media y la derecha la entera. El botón "0" da cero estrellas; volver a pulsar la
  * nota que ya tienes la quita (`onCambiar(null)`).
+ *
+ * Al pasar el ratón se previsualiza la nota. Solo con ratón: en pantallas táctiles el
+ * navegador simula la entrada del "ratón" al tocar, pero nunca la salida, y la
+ * previsualización se quedaría puesta (p. ej. estrellas rellenas tras quitar la nota).
  */
 export function SelectorEstrellas({ nota, onCambiar, deshabilitado = false }) {
   const [previa, setPrevia] = useState(null); // nota bajo el ratón
   const mostrada = previa ?? nota ?? 0;
-  const elegir = (valor) => onCambiar(valor === nota ? null : valor);
+
+  const elegir = (valor) => {
+    setPrevia(null); // tras pulsar se ve la nota real, no la previsualización
+    onCambiar(valor === nota ? null : valor);
+  };
+
+  const previsualizar = (valor) => (e) => {
+    if (e.pointerType === 'mouse') setPrevia(valor);
+  };
 
   const botonMitad = (valor, lado) => (
     <button
@@ -39,7 +51,7 @@ export function SelectorEstrellas({ nota, onCambiar, deshabilitado = false }) {
       type="button"
       disabled={deshabilitado}
       onClick={() => elegir(valor)}
-      onMouseEnter={() => setPrevia(valor)}
+      onPointerEnter={previsualizar(valor)}
       aria-label={`${formatearNota(valor)} ${valor === 1 ? 'estrella' : 'estrellas'}`}
       aria-pressed={nota === valor}
       className={`absolute inset-y-0 w-1/2 ${lado === 'izq' ? 'left-0' : 'right-0'} cursor-pointer disabled:cursor-wait`}
@@ -47,12 +59,12 @@ export function SelectorEstrellas({ nota, onCambiar, deshabilitado = false }) {
   );
 
   return (
-    <div className="inline-flex items-center gap-1" onMouseLeave={() => setPrevia(null)}>
+    <div className="inline-flex items-center gap-1" onPointerLeave={() => setPrevia(null)}>
       <button
         type="button"
         disabled={deshabilitado}
         onClick={() => elegir(0)}
-        onMouseEnter={() => setPrevia(0)}
+        onPointerEnter={previsualizar(0)}
         aria-label="0 estrellas"
         aria-pressed={nota === 0}
         className={`font-mono-ticket text-[10px] w-5 h-5 rounded-full border transition cursor-pointer disabled:cursor-wait ${

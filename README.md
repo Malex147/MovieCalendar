@@ -34,6 +34,7 @@ src/
 │   ├── auth.js            Registro, acceso y cambio de nombre
 │   ├── sesiones.js        CRUD de la cartelera y asistencia
 │   ├── porVer.js          Lista "Por ver" (títulos sin fecha) e interés
+│   ├── votaciones.js      Votaciones de fecha (varias fechas propuestas que el grupo vota)
 │   ├── carpetas.js        Carpetas de "Por ver" (sagas, géneros...)
 │   ├── notificaciones.js  Suscripción push y aviso al servidor
 │   └── tmdb.js            Búsqueda y ficha de TMDB (detalles, plataformas en España, saga), con caché
@@ -47,6 +48,7 @@ src/
     ├── porVer/          Lista "Por ver": carpetas y tarjetas que se arrastran (Reorder.Board,
     │                    estado en hooks/useTableroPorVer.js) y popups de añadir/mover
     ├── vistas/          Historial "Ya vistas", agrupado por meses
+    ├── votaciones/      Tarjeta de votación de fecha (en Tickets) y popup para añadir fechas
     ├── detalles/        Ficha de un título (se abre al pulsar póster o título en cualquier tarjeta)
     ├── formulario/      Popup de sesión: buscador, calendario, selector de hora
     └── ajustes/         Perfil y notificaciones
@@ -85,6 +87,11 @@ public/sw.js                      Service worker (instalación PWA + push)
   `anio`, `poster`, `nota`, `propuestoPor`, `interesados[]`, `carpetaId`, `orden`, `creadoEn`. El id
   evita duplicados; `orden` es la posición elegida arrastrando dentro de su carpeta (compartida).
   Al programarlo como sesión, o marcarlo como visto, se borra de la lista.
+- `votaciones/{id}` — sesión propuesta con varias fechas para votar: `datos` (título, nota,
+  episodios), `opciones: { "20261205T2130": { fechaHora, votos: { slug: nombre } } }`, `autor`,
+  `desdePorVer` (el pendiente del que viene, para devolverlo si se cancela), `creadoEn`. Solo el
+  autor añade/quita fechas, la fija (se crea la sesión con quienes votaron esa fecha y la votación
+  se borra) o la cancela. Reglas puras en `lib/votaciones.js`.
 - `carpetasPorVer/{id}` — carpetas de "Por ver": `nombre`, `creadoPor`, `creadoEn`. Al borrar una,
   sus títulos pasan a "sin carpeta" (`carpetaId: null`). Qué carpetas están plegadas se guarda en
   `localStorage` de cada dispositivo.
