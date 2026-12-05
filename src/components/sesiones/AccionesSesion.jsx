@@ -1,4 +1,4 @@
-import { Eye, PencilSimple, Trash } from '@phosphor-icons/react';
+import { CalendarPlus, Eye, PencilSimple, Trash } from '@phosphor-icons/react';
 
 // Tamaño y fondo según dónde se pinten los botones
 const VARIANTES = {
@@ -10,12 +10,13 @@ const VARIANTES = {
 
 // Acciones disponibles, en el orden en que se muestran. Solo aparecen las que reciben callback.
 const ACCIONES = [
+  { prop: 'onAnadirCalendario', Icono: CalendarPlus, texto: 'Añadir a Google Calendar', hover: 'hover:text-sky-300 hover:bg-sky-400/10' },
   { prop: 'onMarcarVista', Icono: Eye, texto: 'Marcar como vista', hover: 'hover:text-emerald-300 hover:bg-emerald-400/10' },
   { prop: 'onEditar', Icono: PencilSimple, texto: 'Editar pase', hover: 'hover:text-amber-300 hover:bg-amber-400/10' },
   { prop: 'onEliminar', Icono: Trash, texto: 'Anular pase', hover: 'hover:text-rose-400 hover:bg-rose-500/10' }
 ];
 
-/** Botones de acción de una sesión: marcar como vista, editar y anular. */
+/** Botones de acción de una sesión: añadir al calendario, marcar como vista, editar y anular. */
 export default function AccionesSesion({ sesion, variante = 'ticket', className = '', ...callbacks }) {
   const estilo = VARIANTES[variante];
 

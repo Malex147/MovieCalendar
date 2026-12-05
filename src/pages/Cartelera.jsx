@@ -18,6 +18,8 @@ import { formatearDia } from '../lib/fechas';
 import AddModal from '../components/formulario/AddModal';
 import SettingsModal from '../components/ajustes/SettingsModal';
 import AvisoNotificaciones from '../components/ajustes/AvisoNotificaciones';
+import AvisoCalendario from '../components/ajustes/AvisoCalendario';
+import { enlaceEventoGoogle } from '../lib/calendario';
 import ModalConfirmacion from '../components/ui/ModalConfirmacion';
 import EstadoVacio from '../components/ui/EstadoVacio';
 import Cargando from '../components/ui/Cargando';
@@ -33,14 +35,14 @@ import { seriesEnCurso } from '../lib/series';
 import { useUltimoValor } from '../hooks/useUltimoValor';
 import { useAhora } from '../hooks/useAhora';
 import { useSesionesVencidas } from '../hooks/useSesionesVencidas';
-import { useFichasVistas } from '../hooks/useFichasVistas';
-import { estaVista, buscarDuplicado, estadoDeTitulo } from '../lib/titulos';
+import { useFichasSesiones } from '../hooks/useFichasSesiones';
+import { estaVista, emisionDe, buscarDuplicado, estadoDeTitulo } from '../lib/titulos';
 import { suscribirACartelera } from '../services/sesiones';
 import { suscribirAPorVer } from '../services/porVer';
 import { suscribirASeries } from '../services/series';
 import { suscribirACarpetas, ordenarCarpetas } from '../services/carpetas';
 import { cerrarSesionUsuario, cambiarNombreUsuario } from '../services/auth';
-import { sincronizarNotificaciones, olvidarEsteDispositivo } from '../services/notificaciones';
+import { sincronizarNotificaciones, olvidarEsteDispositivo, avisoInicialPendiente } from '../services/notificaciones';
 
 const TEXTOS_QUITAR_POR_VER = {
   titulo: '¿Quitar de Por ver?',
@@ -74,7 +76,8 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const sesiones = cartelera.datos.filter((s) => !estaVista(s, ahora));
   const vistas = cartelera.datos.filter((s) => estaVista(s, ahora));
   useSesionesVencidas(cartelera.datos, ahora, !cartelera.cargando);
-  useFichasVistas(vistas, !cartelera.cargando); // duración y géneros para las estadísticas
+  // Duración y géneros de TMDB: para saber cuándo termina cada sesión y para las estadísticas
+  useFichasSesiones(cartelera.datos, !cartelera.cargando);
 
   const carpetas = useColeccionEnVivo(suscribirACarpetas);
   // Estado y valoraciones por temporada de las series (el progreso sale de las sesiones).
@@ -124,6 +127,8 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   const [vistaABorrar, setVistaABorrar] = useState(null);
   const [ajustesAbierto, setAjustesAbierto] = useState(false); // popup de cambiar nombre
   const [detalle, setDetalle] = useState(null); // título cuya ficha está abierta
+  // El aviso del calendario espera a que se cierre el de notificaciones (si hay que mostrarlo)
+  const [avisoNotificacionesAbierto, setAvisoNotificacionesAbierto] = useState(() => avisoInicialPendiente() !== null);
   const [votacionNuevaOpcion, setVotacionNuevaOpcion] = useState(null);
   // Se guarda con título y póster a la vista, como espera la confirmación
   const [votacionACancelar, setVotacionACancelar] = useState(null);
@@ -200,7 +205,10 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
     onEditar: abrirParaEditar,
     onEliminar: setSesionAEliminar,
     onMarcarVista: accionesSesion.marcarVista,
-    onVerDetalles: setDetalle
+    onVerDetalles: setDetalle,
+    // Evento ya rellenado en Google Calendar (inmediato, para sesiones de última hora)
+    onAnadirCalendario: (sesion) =>
+      window.open(enlaceEventoGoogle(sesion, window.location.origin), '_blank', 'noopener')
   };
 
   // Qué datos necesita cada vista y cómo se pinta
@@ -249,7 +257,13 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
               <div className="space-y-5">
                 <AnimatePresence mode="popLayout">
                   {sesiones.map((sesion, idx) => (
-                    <SessionCard key={sesion.id} sesion={sesion} index={idx} {...propsSesion} />
+                    <SessionCard
+                      key={sesion.id}
+                      sesion={sesion}
+                      index={idx}
+                      emision={emisionDe(sesion, ahora)}
+                      {...propsSesion}
+                    />
                   ))}
                 </AnimatePresence>
               </div>
@@ -440,7 +454,9 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         }
       />
 
-      <AvisoNotificaciones />
+      {/* Avisos de la primera vez: primero notificaciones y, al cerrarlo, calendario */}
+      <AvisoNotificaciones onCerrado={() => setAvisoNotificacionesAbierto(false)} />
+      <AvisoCalendario usuario={usuario} activo={!avisoNotificacionesAbierto} />
 
       <Footer />
     </div>

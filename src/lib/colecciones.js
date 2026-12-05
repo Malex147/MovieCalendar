@@ -6,5 +6,6 @@ export const COLECCIONES = Object.freeze({
   CARPETAS_POR_VER: 'carpetasPorVer',
   SERIES: 'series',
   VOTACIONES: 'votaciones',
+  CALENDARIOS: 'calendarios',
   SUSCRIPCIONES_PUSH: 'suscripcionesPush'
 });

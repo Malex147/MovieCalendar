@@ -1,21 +1,52 @@
 // Reglas puras sobre títulos y sesiones: cuándo una sesión cuenta como vista
 // y si un título ya está en la cartelera o en "Por ver".
-import { formatearDiaYHora } from './fechas.js';
+import { formatearDiaYHora, minutosEntre, sumarMinutos } from './fechas.js';
+import { numeroEpisodios } from './series.js';
 
 /** Clave única de un título de TMDB (una peli y una serie pueden compartir id). */
 export const claveTitulo = ({ tipo, tmdbId }) => `${tipo === 'Serie' ? 'serie' : 'pelicula'}-${tmdbId}`;
 
+// Si TMDB aún no ha dado la duración (se guarda sola en la sesión, ver useFichasSesiones)
+const DURACION_PELICULA_POR_DEFECTO = 120;
+const DURACION_EPISODIO_POR_DEFECTO = 45;
+
 /**
- * Una sesión cuenta como vista si se marcó a mano o si ya ha llegado su hora.
+ * Minutos que dura una sesión: la película entera o, en series, la duración de un episodio
+ * por los episodios que cubre (uno si no los indica).
+ */
+export const duracionSesion = (sesion) => {
+  const conocida = typeof sesion.duracion === 'number' && sesion.duracion > 0 ? sesion.duracion : null;
+  if (sesion.tipo !== 'Serie') return conocida ?? DURACION_PELICULA_POR_DEFECTO;
+  return (conocida ?? DURACION_EPISODIO_POR_DEFECTO) * Math.max(1, numeroEpisodios(sesion));
+};
+
+/** Cuándo termina una sesión ("YYYY-MM-DDTHH:mm"). */
+export const finSesion = (sesion) => sumarMinutos(sesion.fechaHora, duracionSesion(sesion));
+
+/**
+ * Una sesión cuenta como vista si se marcó a mano o si ya ha terminado (inicio + duración).
  * `vista: false` significa que alguien la desmarcó: entonces no se marca sola.
  * `ahora` en el formato de las sesiones ("YYYY-MM-DDTHH:mm"), que se compara como texto.
  */
 export const estaVista = (sesion, ahora) =>
-  sesion.vista === true || (sesion.vista == null && Boolean(sesion.fechaHora) && sesion.fechaHora <= ahora);
+  sesion.vista === true || (sesion.vista == null && Boolean(sesion.fechaHora) && finSesion(sesion) <= ahora);
 
-/** Sesiones a las que ha llegado su hora pero aún no están guardadas como vistas. */
+/**
+ * Si se está viendo ahora mismo: ya empezó y aún no ha terminado (y no se marcó como vista a mano).
+ * Devuelve { fin, progreso (0–1), minutosRestantes } o null.
+ */
+export const emisionDe = (sesion, ahora) => {
+  if (!sesion.fechaHora || sesion.vista === true || sesion.fechaHora > ahora) return null;
+  const fin = finSesion(sesion);
+  if (fin <= ahora) return null;
+  const total = duracionSesion(sesion);
+  const pasados = minutosEntre(sesion.fechaHora, ahora);
+  return { fin, progreso: Math.min(1, pasados / total), minutosRestantes: total - pasados };
+};
+
+/** Sesiones que ya han terminado pero aún no están guardadas como vistas. */
 export const sesionesVencidas = (sesiones, ahora) =>
-  sesiones.filter((s) => s.vista == null && s.fechaHora && s.fechaHora <= ahora);
+  sesiones.filter((s) => s.vista == null && s.fechaHora && finSesion(s) <= ahora);
 
 /**
  * Busca si un título ya está programado (sesión pendiente; las series no cuentan),

@@ -1,6 +1,6 @@
-// Código común de las Netlify Functions que envían notificaciones push
-// (notificar.mjs y recordatorios.mjs). Vive fuera de netlify/functions para que
-// Netlify no lo publique como una función más.
+// Código común de las Netlify Functions (notificar, recordatorios y calendario):
+// conexión a Firestore y envío de notificaciones push. Vive fuera de netlify/functions
+// para que Netlify no lo publique como una función más.
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as webpush from 'web-push';
@@ -26,23 +26,33 @@ export const respuesta = (status, cuerpo) =>
 export const cuando = (fechaHora) =>
   `${formatearDia(fechaHora, { weekday: 'long', day: 'numeric', month: 'short' })} a las ${formatearHora(fechaHora)}`;
 
-/** Comprueba la configuración e inicia Firebase Admin y Web Push. Devuelve Firestore. */
-export const iniciarServicios = (variablesExtra = []) => {
-  const faltan = [...VARIABLES_NECESARIAS, ...variablesExtra].filter((nombre) => !process.env[nombre]);
+const comprobarVariables = (nombres) => {
+  const faltan = nombres.filter((nombre) => !process.env[nombre]);
   if (faltan.length > 0) {
     console.error('Faltan variables de entorno:', faltan.join(', '));
-    throw new ErrorHttp(500, 'Notificaciones no configuradas');
+    throw new ErrorHttp(500, 'Servidor no configurado');
   }
+};
 
+/** Solo Firebase Admin (p. ej. para el calendario). Devuelve Firestore. */
+export const iniciarFirestore = () => {
+  comprobarVariables(['FIREBASE_SERVICE_ACCOUNT']);
   if (!getApps().length) {
     initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
   }
+  return getFirestore();
+};
+
+/** Comprueba la configuración e inicia Firebase Admin y Web Push. Devuelve Firestore. */
+export const iniciarServicios = (variablesExtra = []) => {
+  comprobarVariables([...VARIABLES_NECESARIAS, ...variablesExtra]);
+  const db = iniciarFirestore();
   webpush.setVapidDetails(
     process.env.VAPID_SUBJECT || process.env.URL || 'https://moviecalendar.netlify.app',
     process.env.VITE_VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY
   );
-  return getFirestore();
+  return db;
 };
 
 /** Pasa los nombres de los asistentes a UIDs usando usuarios/{slug}. */

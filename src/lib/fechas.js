@@ -44,6 +44,17 @@ export const fechaHoraEnZona = (fecha, zona) => {
   return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}`;
 };
 
+/**
+ * Suma minutos a un "YYYY-MM-DDTHH:mm" y devuelve otro igual (cambia de día si hace falta).
+ * Se calcula sin zona horaria, como texto de calendario: no le afecta el cambio de hora.
+ */
+export const sumarMinutos = (fechaHora, minutos) =>
+  new Date(new Date(`${fechaHora}:00Z`).getTime() + minutos * 60 * 1000).toISOString().slice(0, 16);
+
+/** Minutos entre dos "YYYY-MM-DDTHH:mm" (b − a). */
+export const minutosEntre = (a, b) =>
+  Math.round((new Date(`${b}:00Z`).getTime() - new Date(`${a}:00Z`).getTime()) / 60000);
+
 /** Momento actual en el formato de las sesiones: "YYYY-MM-DDTHH:mm" (hora local). */
 export const ahoraFechaHora = () => {
   const ahora = new Date();

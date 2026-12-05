@@ -4,18 +4,33 @@ import BotonAsistencia from './BotonAsistencia';
 import AccionesSesion from './AccionesSesion';
 import BotonDetalles from '../detalles/BotonDetalles';
 import { estaApuntado, mismoNombre } from '../../lib/nombres';
-import { formatearDia, formatearHora } from '../../lib/fechas';
+import { formatearDia, formatearDuracion, formatearHora } from '../../lib/fechas';
 import { etiquetaEpisodios } from '../../lib/series';
 
-/** Tarjeta estilo entrada de cine ("pase de sala") para la vista de lista. */
+/** Punto rojo que parpadea, como el piloto de "en directo". */
+function PilotoEnDirecto() {
+  return (
+    <span className="relative flex w-2 h-2 shrink-0" aria-hidden="true">
+      <span className="absolute inline-flex w-full h-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+      <span className="relative inline-flex w-2 h-2 rounded-full bg-rose-500" />
+    </span>
+  );
+}
+
+/**
+ * Tarjeta estilo entrada de cine ("pase de sala") para la vista de lista.
+ * `emision` ({ fin, progreso, minutosRestantes }) si se está viendo ahora mismo.
+ */
 export default function SessionCard({
   sesion,
   usuarioActual,
   onToggleAsistencia,
   onEliminar,
   onMarcarVista,
+  onAnadirCalendario,
   onEditar,
   onVerDetalles,
+  emision = null,
   index = 0
 }) {
   const diaSemana = formatearDia(sesion.fechaHora, { weekday: 'short' }).toUpperCase();
@@ -32,8 +47,28 @@ export default function SessionCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.35, delay: index * 0.05 }}
-      className="group relative flex flex-col sm:flex-row rounded-3xl overflow-hidden bg-zinc-900/80 border border-white/10 hover:border-white/25 transition-colors shadow-2xl"
+      className={`group relative flex flex-col sm:flex-row rounded-3xl overflow-hidden bg-zinc-900/80 border transition-colors shadow-2xl ${
+        emision
+          ? 'border-rose-500/60 ring-1 ring-rose-500/30 shadow-rose-500/10'
+          : 'border-white/10 hover:border-white/25'
+      }`}
     >
+      {/* En emisión: barra de progreso en el borde inferior */}
+      {emision && (
+        <div
+          className="absolute bottom-0 left-0 right-0 h-1 bg-white/5 z-10"
+          role="progressbar"
+          aria-label="Progreso de la sesión"
+          aria-valuenow={Math.round(emision.progreso * 100)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-[width] duration-1000"
+            style={{ width: `${Math.max(2, emision.progreso * 100)}%` }}
+          />
+        </div>
+      )}
       <img
         src={sesion.poster}
         alt=""
@@ -65,6 +100,15 @@ export default function SessionCard({
 
         <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
           <div>
+            {emision && (
+              <p className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-1.5 font-mono-ticket text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-200 bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 rounded-full">
+                <PilotoEnDirecto />
+                En emisión
+                <span className="font-normal normal-case tracking-normal text-rose-200/80">
+                  · termina a las {formatearHora(emision.fin)} (quedan {formatearDuracion(emision.minutosRestantes) || '1 min'})
+                </span>
+              </p>
+            )}
             <p className="font-mono-ticket text-[10px] sm:text-[11px] text-zinc-400 mb-1">
               {sesion.anio || 'ESTRENO'}
             </p>
@@ -149,7 +193,7 @@ export default function SessionCard({
       <div className="relative sm:w-36 bg-black/30 px-4 py-3 sm:p-5 flex sm:flex-col items-center justify-between sm:justify-center text-left sm:text-center">
         <div className="flex sm:block items-baseline gap-2.5">
           <span className="font-mono-ticket text-[11px] tracking-widest text-rose-400 font-semibold block">
-            {diaSemana}
+            {emision ? 'AHORA' : diaSemana}
           </span>
           <span className="font-mono-ticket text-xs text-zinc-300 block sm:mt-0.5">{diaNumero}</span>
           <span className="font-mono-ticket text-xl sm:text-3xl font-bold text-white tracking-tight block sm:mt-1">
@@ -159,6 +203,7 @@ export default function SessionCard({
 
         <AccionesSesion
           sesion={sesion}
+          onAnadirCalendario={onAnadirCalendario}
           onMarcarVista={onMarcarVista}
           onEditar={onEditar}
           onEliminar={onEliminar}

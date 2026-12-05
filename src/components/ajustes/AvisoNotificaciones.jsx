@@ -14,14 +14,18 @@ import {
  * La primera vez que se entra desde un dispositivo, ofrece activar los avisos.
  * Se usa un popup propio con botón (y no el permiso del navegador directamente) porque
  * iPhone y Chrome solo permiten pedir permiso tras un clic del usuario.
+ * `onCerrado`: avisa al cerrarse (para mostrar después el aviso del calendario).
  */
-export default function AvisoNotificaciones() {
+export default function AvisoNotificaciones({ onCerrado }) {
   const [modo] = useState(avisoInicialPendiente); // 'pedir' | 'instalar-ios' | null
   const [abierto, setAbierto] = useState(modo !== null);
   const [activando, setActivando] = useState(false);
   const [error, setError] = useState('');
 
-  const cerrar = () => setAbierto(false);
+  const cerrar = () => {
+    setAbierto(false);
+    onCerrado?.();
+  };
 
   const rechazar = () => {
     rechazarAvisoInicial();
@@ -46,7 +50,7 @@ export default function AvisoNotificaciones() {
         icono={BellRinging}
         colorIcono="bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
         titulo="¿Te avisamos?"
-        subtitulo="Recibe un aviso cuando alguien proponga una sesión nueva o cambie una a la que te has apuntado. Puedes quitarlo cuando quieras desde tu perfil."
+        subtitulo="Recibe un aviso cuando alguien proponga una sesión nueva, cuando cambie una a la que te has apuntado y cuando esté a punto de empezar. Puedes quitarlo cuando quieras desde tu perfil."
       />
 
       {modo === 'instalar-ios' ? (

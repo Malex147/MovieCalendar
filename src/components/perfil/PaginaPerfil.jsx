@@ -14,6 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import RepartoNotas from './RepartoNotas';
 import NotificacionesAjuste from '../ajustes/NotificacionesAjuste';
+import CalendarioAjuste from '../ajustes/CalendarioAjuste';
 import BotonDetalles from '../detalles/BotonDetalles';
 import { Estrellas } from '../ui/Estrellas';
 import Ranking, { RankingGeneros } from '../ui/Ranking';
@@ -167,6 +168,7 @@ export default function PaginaPerfil({ usuario, vistas, series = [], onCambiarNo
       <Bloque>
         <Titulo Icono={GearSix}>Ajustes</Titulo>
         <NotificacionesAjuste />
+        <CalendarioAjuste usuario={usuario} className="mt-5" />
       </Bloque>
     </div>
   );

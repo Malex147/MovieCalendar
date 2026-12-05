@@ -68,7 +68,8 @@ src/
 
 netlify/functions/notificar.mjs   Envía las notificaciones push (cambios en la cartelera)
 netlify/functions/recordatorios.mjs  Cada 5 min: "¡Empieza X!" a los apuntados (hora de Europe/Madrid)
-netlify/lib/push.mjs              Código común de envío push de ambas funciones
+netlify/functions/calendario.mjs  /calendario/<token>.ics: calendario privado de cada usuario (Google/Apple/Outlook)
+netlify/lib/push.mjs              Código común de las funciones (Firestore y envío push)
 scripts/generar-iconos.mjs        Iconos de la app desde marca/icono.png
 public/sw.js                      Service worker (instalación PWA + push)
 ```
@@ -88,7 +89,8 @@ public/sw.js                      Service worker (instalación PWA + push)
 - `sesiones/{id}` — `tmdbId`, `titulo`, `tipo`, `anio`, `poster`, `fechaHora`, `autor`, `nota`,
   `asistentes[]`, `creadoPor`, `editadoPor`, `creadoEn`. Con `vista: true` (+ `vistaEn`,
   `marcadaVistaPor` o `vistaAutomatica`) sale de la cartelera y la parrilla y aparece en "Ya vistas".
-  Al llegar su hora pasa sola a vistas (`lib/titulos.js` → `estaVista`); `vista: false` significa
+  Mientras dura (inicio + `duracion` de TMDB; en series, por episodio × episodios) sale en Tickets
+  como «En emisión» (`emisionDe`); al terminar pasa sola a vistas (`estaVista`); `vista: false` significa
   que alguien la desmarcó y ya no se marca sola (hasta que se cambie su fecha).
   `valoraciones: { [slug]: { nombre, nota, actualizadoEn } }` guarda la nota de cada asistente
   (0–5 en medias estrellas, `lib/valoraciones.js`); solo valora quien estaba apuntado.
@@ -103,6 +105,11 @@ public/sw.js                      Service worker (instalación PWA + push)
   `anio`, `poster`, `nota`, `propuestoPor`, `interesados[]`, `carpetaId`, `orden`, `creadoEn`. El id
   evita duplicados; `orden` es la posición elegida arrastrando dentro de su carpeta (compartida).
   Al programarlo como sesión, o marcarlo como visto, se borra de la lista.
+- `calendarios/{uid}` — `{ token, creadoEn }`: vínculo con el calendario por suscripción. La URL
+  `/calendario/<token>.ics` (secreta) sirve las sesiones a las que está apuntado; borrar el
+  documento desvincula. Google la refresca cada varias horas (por eso cada ticket tiene también
+  «Añadir a Google Calendar»). Se podría añadir sincronización real con la API de Google sin
+  cambiar esto.
 - `votaciones/{id}` — sesión propuesta con varias fechas para votar: `datos` (título, nota,
   episodios), `opciones: { "20261205T2130": { fechaHora, votos: { slug: nombre } } }`, `autor`,
   `desdePorVer` (el pendiente del que viene, para devolverlo si se cancela), `creadoEn`. Solo el
