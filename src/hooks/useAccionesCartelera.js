@@ -34,7 +34,7 @@ export function useAccionesCartelera(usuario, sesiones, { activas = [], pendient
   /**
    * `datos`: lo que rellena el formulario (título, fecha, nota...).
    * `desdePendienteId` / `desdeVotacionId`: al programar desde "Por ver" o fijar una votación,
-   * ese título no cuenta como repetido.
+   * ese título no cuenta como repetido. La votación se borra junto con la creación de la sesión.
    * `autor` y `asistentes`: por defecto, quien la crea (al fijar una votación: quien la
    * propuso y los que votaron esa fecha).
    */
@@ -48,7 +48,7 @@ export function useAccionesCartelera(usuario, sesiones, { activas = [], pendient
       autor, // quien propone es el anfitrión...
       asistentes: [...new Set([autor, ...asistentes])], // ...y queda apuntado automáticamente
       creadoPor: usuario.nombre
-    });
+    }, { borrarVotacionId: desdeVotacionId });
     avisarCambioCartelera({ tipo: 'nueva', sesionId });
   };
 

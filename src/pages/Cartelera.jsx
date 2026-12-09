@@ -99,10 +99,17 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
     sesionesActivas: sesiones,
     votaciones: votaciones.datos
   });
+  /** Crea la sesión y, si es de una serie en pausa o dejada, la vuelve a poner en curso. */
+  const crearYReactivarSerie = async (datos, opciones) => {
+    await accionesSesion.crear(datos, opciones);
+    if (datos.tipo === 'Serie') {
+      await accionesSeries.reactivar(datos).catch((err) => console.warn('No se pudo reactivar la serie:', err));
+    }
+  };
   const accionesVotaciones = useAccionesVotaciones(
     usuario,
     { votaciones: votaciones.datos, activas: sesiones, pendientes: porVer.datos },
-    accionesSesion.crear
+    crearYReactivarSerie
   );
 
   /** Para el buscador: dónde está ya un título, ignorando lo que se está editando/programando. */
@@ -155,10 +162,7 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
   // Al programar un título de "Por ver", sale de la lista una vez creada la sesión
   const crearSesion = async (datos) => {
     const pendiente = formulario?.pendiente;
-    await accionesSesion.crear(datos, { desdePendienteId: pendiente?.id });
-    if (datos.tipo === 'Serie') {
-      await accionesSeries.reactivar(datos).catch((err) => console.warn('No se pudo reactivar la serie:', err));
-    }
+    await crearYReactivarSerie(datos, { desdePendienteId: pendiente?.id });
     if (pendiente) {
       await accionesPorVer.quitar(pendiente.id).catch((err) => {
         console.warn('Sesión creada, pero no se pudo quitar de Por ver:', err);
@@ -376,7 +380,8 @@ export default function Cartelera({ usuario, onUsuarioActualizado }) {
         onProponer={proponerVotacion}
         onActualizar={accionesSesion.actualizar}
         ubicacionDe={ubicacionDe({ sesionId: sesionEditada?.id, pendienteId: pendienteAProgramar?.id })}
-        historial={{ activas: sesiones, vistas }}
+        // Las votaciones abiertas cuentan como programadas al sugerir los siguientes episodios
+        historial={{ activas: [...sesiones, ...votaciones.datos.map((v) => ({ ...v.datos, id: v.id }))], vistas }}
       />
 
       <ConfirmDeleteModal

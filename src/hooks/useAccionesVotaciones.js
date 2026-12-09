@@ -58,7 +58,7 @@ export function useAccionesVotaciones(usuario, { votaciones = [], activas = [], 
     return quitarOpcion(votacion.id, opcionId);
   };
 
-  /** Fija la fecha: crea la sesión con quienes votaron esa opción y borra la votación. */
+  /** Fija la fecha: crea la sesión con quienes votaron esa opción y borra la votación (a la vez). */
   const fijar = async (votacion, opcionId) => {
     comprobarAutor(votacion);
     const opcion = opcionesOrdenadas(votacion).find((o) => o.id === opcionId);
@@ -68,7 +68,6 @@ export function useAccionesVotaciones(usuario, { votaciones = [], activas = [], 
       { ...votacion.datos, fechaHora: opcion.fechaHora },
       { desdeVotacionId: votacion.id, autor: votacion.autor, asistentes: opcion.votantes }
     );
-    await eliminarVotacion(votacion.id);
   };
 
   /** Cancela la votación; si venía de "Por ver", vuelve a la lista tal como estaba. */

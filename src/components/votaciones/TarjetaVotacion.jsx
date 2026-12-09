@@ -41,6 +41,8 @@ export default function TarjetaVotacion({
   const ganadoras = opcionesGanadoras(opciones);
   const votantes = totalVotantes(opciones);
   const episodios = etiquetaEpisodios(datos);
+  // Si ya pasaron todas, no se puede fijar ninguna: hay que añadir otra fecha o cancelarla
+  const todasPasadas = opciones.length > 0 && opciones.every((o) => o.fechaHora <= ahora);
 
   const ejecutar = async (clave, accion) => {
     setOcupado(clave);
@@ -196,6 +198,14 @@ export default function TarjetaVotacion({
           );
         })}
       </ul>
+
+      {todasPasadas && (
+        <p className="mx-3.5 sm:mx-5 mb-3 px-3 py-2 rounded-xl bg-amber-400/10 border border-amber-400/30 text-xs text-amber-100">
+          {esAutor
+            ? 'Todas las fechas propuestas ya han pasado. Añade otra fecha o cancela la votación.'
+            : `Todas las fechas propuestas ya han pasado. ${votacion.autor} tiene que añadir otra o cancelarla.`}
+        </p>
+      )}
 
       <MensajeError className="mx-3.5 sm:mx-5 mb-3">{error}</MensajeError>
 

@@ -74,6 +74,15 @@ export const renombrarEnVotaciones = async (batch, nombreAnterior, nombreNuevo) 
     const cambios = {};
     if (votacion.autor === nombreAnterior) cambios.autor = nombreNuevo;
 
+    // Copia del título de "Por ver" que se devuelve a la lista si se cancela la votación
+    const pendiente = votacion.desdePorVer;
+    if (pendiente?.propuestoPor === nombreAnterior) cambios['desdePorVer.propuestoPor'] = nombreNuevo;
+    if (Array.isArray(pendiente?.interesados) && pendiente.interesados.includes(nombreAnterior)) {
+      cambios['desdePorVer.interesados'] = [
+        ...new Set(pendiente.interesados.map((p) => (p === nombreAnterior ? nombreNuevo : p)))
+      ];
+    }
+
     Object.entries(votacion.opciones || {}).forEach(([opcionId, opcion]) => {
       if (!opcion.votos?.[slugAnterior]) return;
       if (slugNuevo !== slugAnterior) cambios[`opciones.${opcionId}.votos.${slugAnterior}`] = deleteField();

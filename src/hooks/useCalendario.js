@@ -48,14 +48,24 @@ export function useCalendario(usuario) {
   const estado = !listo ? 'cargando' : vinculo.error ? 'error' : vinculo.token ? 'vinculado' : 'desvinculado';
 
   /**
-   * Vincula y abre Google Calendar para suscribirse. La ventana se abre antes de guardar
-   * (dentro del clic) para que el navegador no la bloquee; Google pide la URL más tarde.
+   * Vincula y abre Google Calendar para suscribirse. La pestaña se abre en blanco dentro
+   * del clic (para que el navegador no la bloquee) y solo se lleva a Google cuando el token
+   * ya está guardado: si no se guarda, se cierra y Google nunca ve una URL que no funciona.
    */
   const vincular = async () => {
     const token = vinculo.token || nuevoToken();
-    window.open(enlaceGoogleDeToken(token), '_blank', 'noopener');
+    const ventana = window.open('', '_blank');
+    if (ventana) ventana.opener = null; // como 'noopener', pero conservando la referencia
+    try {
+      if (!vinculo.token) await guardarVinculo(usuario.uid, token);
+    } catch (err) {
+      ventana?.close();
+      throw err;
+    }
     marcarAvisoCalendarioRespondido();
-    if (!vinculo.token) await guardarVinculo(usuario.uid, token);
+    const enlace = enlaceGoogleDeToken(token);
+    if (ventana) ventana.location.href = enlace;
+    else window.open(enlace, '_blank', 'noopener'); // si se bloqueó la pestaña en blanco
   };
 
   /** Desvincula: el enlace deja de funcionar (el calendario hay que quitarlo también en Google). */

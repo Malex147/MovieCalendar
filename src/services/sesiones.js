@@ -3,7 +3,6 @@
 // sola al llegar su hora (ver lib/titulos.js).
 import {
   collection,
-  addDoc,
   deleteDoc,
   deleteField,
   doc,
@@ -32,13 +31,21 @@ export const suscribirACartelera = (onDatos, onError) =>
     (error) => onError?.(error)
   );
 
-/** Crea una sesión y devuelve su id. */
-export const agregarSesion = async (nuevaSesion) => {
-  const ref = await addDoc(coleccionSesiones(), {
+/**
+ * Crea una sesión y devuelve su id.
+ * `borrarVotacionId`: al fijar una votación de fecha, se borra en la misma escritura
+ * (o las dos cosas o ninguna: nunca queda la sesión creada con la votación aún abierta).
+ */
+export const agregarSesion = async (nuevaSesion, { borrarVotacionId } = {}) => {
+  const ref = doc(coleccionSesiones());
+  const batch = writeBatch(db);
+  batch.set(ref, {
     ...nuevaSesion,
     asistentes: nuevaSesion.asistentes || [],
     creadoEn: serverTimestamp()
   });
+  if (borrarVotacionId) batch.delete(doc(db, COLECCIONES.VOTACIONES, borrarVotacionId));
+  await batch.commit();
   return ref.id;
 };
 
